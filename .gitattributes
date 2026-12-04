@@ -1,0 +1,23 @@
+# Normalize line endings so Windows and macOS teammates don't fight over diffs.
+* text=auto eol=lf
+
+# Unity YAML (scenes, prefabs, materials, settings) stays text so it can be diffed.
+*.unity text eol=lf
+*.prefab text eol=lf
+*.mat text eol=lf
+*.asset text eol=lf
+*.meta text eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.psd binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.glb binary
+*.fbx binary
+*.blend binary
+*.ttf binary
+*.otf binary
