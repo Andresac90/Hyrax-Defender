@@ -68,14 +68,14 @@ namespace HyraxDefender
             SetGameplayCursor(true);
 
             var badge = UiKit.Label(transform, "EngineBadge", 20, TextAnchor.LowerLeft, new Color(1f, 1f, 1f, 0.6f));
-            UiKit.Pin(badge.rectTransform, Vector2.zero, new Vector2(24f, 16f));
+            UiKit.Pin(badge.rectTransform, Vector2.zero, new Vector2(24f, 72f));
             badge.text = "UNITY";
-            var button = UiKit.CornerButton(transform, "Switch to Godot  [Tab]", new Vector2(1f, 0f),
-                new Vector2(-24f, 16f), new Vector2(300f, 50f));
+            var button = UiKit.CornerButton(transform, "Switch to Godot  [Tab]", Vector2.zero,
+                new Vector2(24f, 16f), new Vector2(300f, 50f));
             button.onClick.AddListener(() => _level.SwitchEngine());
             _switchButton = (RectTransform)button.transform;
-            _toast = UiKit.Label(transform, "Toast", 26, TextAnchor.LowerRight, new Color(1f, 0.85f, 0.5f));
-            UiKit.Pin(_toast.rectTransform, new Vector2(1f, 0f), new Vector2(-24f, 76f));
+            _toast = UiKit.Label(transform, "Toast", 26, TextAnchor.LowerLeft, new Color(1f, 0.85f, 0.5f));
+            UiKit.Pin(_toast.rectTransform, Vector2.zero, new Vector2(24f, 112f));
         }
 
         public void Bind(Level level)

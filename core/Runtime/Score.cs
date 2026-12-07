@@ -198,9 +198,13 @@ namespace HyraxDefender.Core
                 SaveBonus = HyraxesSaved * SaveBonusPer,
             };
             results.FinalScore = results.Score + results.AccuracyBonus + results.ComboBonus + results.SaveBonus;
-            if (_highScores != null)
+            if (_highScores != null && results.FinalScore > 0)
             {
                 results.Rank = _highScores.Submit(_stage.Id, results.FinalScore);
+                results.Best = _highScores.GetBest(_stage.Id);
+            }
+            else if (_highScores != null)
+            {
                 results.Best = _highScores.GetBest(_stage.Id);
             }
             Results = results;

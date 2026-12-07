@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/actors/predator.gd" id="1_predator"]
+[ext_resource type="Script" path="res://scripts/actors/PredatorView.cs" id="1_predator"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_feathers"]
 albedo_color = Color(0.32, 0.21, 0.12, 1)
@@ -39,12 +39,6 @@ collision_layer = 2
 collision_mask = 0
 monitoring = false
 script = ExtResource("1_predator")
-speed = 5.0
-points = 150
-can_rush = false
-flies = true
-spawn_side_distance = 6.0
-spawn_height = 9.0
 
 [node name="Body" type="MeshInstance3D" parent="."]
 mesh = SubResource("SphereMesh_body")

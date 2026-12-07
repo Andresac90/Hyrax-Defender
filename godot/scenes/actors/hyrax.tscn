@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/actors/hyrax.gd" id="1_hyrax"]
+[ext_resource type="Script" path="res://scripts/actors/HyraxView.cs" id="1_hyrax"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fur"]
 albedo_color = Color(0.58, 0.43, 0.29, 1)
