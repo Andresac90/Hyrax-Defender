@@ -1,0 +1,868 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://c8e54jj4upsp5" path="res://assets/animal/cage_bars.glb" id="1_cage_bars"]
+[ext_resource type="PackedScene" uid="uid://jr6clpd11l3i" path="res://assets/animal/crocodile.glb" id="2_crocodile"]
+[ext_resource type="PackedScene" uid="uid://3mco0ya2w1e1" path="res://assets/animal/fence_section.glb" id="3_fence_section"]
+[ext_resource type="PackedScene" uid="uid://gm18qw47emuj" path="res://assets/animal/flamingo.glb" id="4_flamingo"]
+[ext_resource type="PackedScene" uid="uid://dq65xq815tn04" path="res://assets/animal/giraffe.glb" id="5_giraffe"]
+[ext_resource type="PackedScene" uid="uid://cb2eu8ewt3x1l" path="res://assets/animal/glass_wall.glb" id="6_glass_wall"]
+[ext_resource type="PackedScene" uid="uid://o1ctgs3uwthf" path="res://assets/animal/hay_bale_feeder.glb" id="7_hay_bale_feeder"]
+[ext_resource type="PackedScene" uid="uid://dfeg4m0fekfyb" path="res://assets/animal/monkey.glb" id="8_monkey"]
+[ext_resource type="PackedScene" uid="uid://c4hbyiou3jivp" path="res://assets/animal/panda.glb" id="9_panda"]
+[ext_resource type="PackedScene" uid="uid://d1f5y2nd4tanw" path="res://assets/animal/pond_pool.glb" id="10_pond_pool"]
+[ext_resource type="PackedScene" uid="uid://dgprv7kie3304" path="res://assets/animal/rock_habitat.glb" id="11_rock_habitat"]
+[ext_resource type="PackedScene" uid="uid://cg7ntbdtrqc65" path="res://assets/animal/savanna_tree.glb" id="12_savanna_tree"]
+[ext_resource type="PackedScene" uid="uid://cv3c53offk5tb" path="res://assets/animal/visitor_bench.glb" id="13_visitor_bench"]
+[ext_resource type="PackedScene" uid="uid://byppef6t1vvxk" path="res://assets/animal/water_trough.glb" id="14_water_trough"]
+[ext_resource type="PackedScene" uid="uid://dcx1fdq8aks4h" path="res://assets/animal/zoo_cart.glb" id="15_zoo_cart"]
+[ext_resource type="PackedScene" uid="uid://txbgw6f8ydf" path="res://assets/animal/zoo_gate.glb" id="16_zoo_gate"]
+[ext_resource type="PackedScene" uid="uid://c2fw1nvrushs0" path="res://assets/animal/zoo_info_sign.glb" id="17_zoo_info_sign"]
+[ext_resource type="PackedScene" uid="uid://c8opd0gj24dha" path="res://assets/animal/zoo_trash_bin.glb" id="18_zoo_trash_bin"]
+
+[sub_resource type="SphereMesh" id="SphereMesh_lid"]
+
+[sub_resource type="StandardMaterial3D" id="Material_lid"]
+albedo_color = Color(0.05, 0.04, 0.03, 1)
+
+[node name="Zoo" type="Node3D"]
+
+[node name="fence_section (60)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-60.0, 36.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="water_trough (7)" parent="." instance=ExtResource("14_water_trough")]
+position = Vector3(-34.1, 0.0, -272.2)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 5.0)
+
+[node name="fence_section (75)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 36.0, -260.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="zoo_gate" parent="." instance=ExtResource("16_zoo_gate")]
+position = Vector3(-75.0, 0.0, -140.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(6.0, 5.0, 1.0)
+
+[node name="fence_section (35)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 12.0, -260.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="hay_bale_feeder (3)" parent="." instance=ExtResource("7_hay_bale_feeder")]
+position = Vector3(57.8, 0.0, -249.4)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 5.0, 5.0)
+
+[node name="fence_section (69)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 36.0, -260.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="savanna_tree (16)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(-19.3, 0.0, -133.1)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="zoo_trash_bin" parent="." instance=ExtResource("18_zoo_trash_bin")]
+position = Vector3(-69.4, 0.0, -158.55)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 10.0)
+
+[node name="fence_section (70)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(60.0, 36.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="rock_habitat (10)" parent="." instance=ExtResource("11_rock_habitat")]
+position = Vector3(-28.85, 0.0, -227.15)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(2.0, 2.0, 2.0)
+
+[node name="rock_habitat (4)" parent="." instance=ExtResource("11_rock_habitat")]
+position = Vector3(50.5, 0.0, -261.5)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(2.0, 2.0, 2.0)
+
+[node name="cage_bars (4)" parent="." instance=ExtResource("1_cage_bars")]
+position = Vector3(45.0, 0.0, -170.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(30.0, 3.0, 1.0)
+
+[node name="fence_section (2)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-30.0, 0.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (36)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 12.0, -230.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (77)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 36.0, -200.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="zoo_cart (1)" parent="." instance=ExtResource("15_zoo_cart")]
+position = Vector3(-30.06, 0.0, -153.01)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 5.0, 5.0)
+
+[node name="hay_bale_feeder (2)" parent="." instance=ExtResource("7_hay_bale_feeder")]
+position = Vector3(23.8, 0.0, -210.4)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 5.0, 5.0)
+
+[node name="fence_section (79)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 36.0, -140.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (74)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-60.0, 36.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="hay_bale_feeder (4)" parent="." instance=ExtResource("7_hay_bale_feeder")]
+position = Vector3(23.8, 0.0, -249.4)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 5.0, 5.0)
+
+[node name="fence_section (4)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(30.0, 0.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="savanna_tree (19)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(-28.94, 0.0, -219.8)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="fence_section (94)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-60.0, 48.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="cage_bars (10)" parent="." instance=ExtResource("1_cage_bars")]
+position = Vector3(60.0, 0.0, -245.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 3.0, 1.0)
+
+[node name="savanna_tree (21)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(-52.0, 0.0, -148.4)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="cage_bars (5)" parent="." instance=ExtResource("1_cage_bars")]
+position = Vector3(60.0, 0.0, -215.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 3.0, 1.0)
+
+[node name="fence_section (90)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(60.0, 48.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (25)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 12.0, -140.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (64)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(60.0, 36.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (61)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-30.0, 36.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (19)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 0.0, -170.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (65)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 36.0, -140.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (17)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 0.0, -230.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="savanna_tree (18)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(-21.7, 0.0, -206.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="fence_section (55)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 24.0, -260.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (26)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 12.0, -170.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="hay_bale_feeder (1)" parent="." instance=ExtResource("7_hay_bale_feeder")]
+position = Vector3(52.98, 0.0, -210.4)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 5.0, 5.0)
+
+[node name="fence_section (38)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 12.0, -170.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="zoo_info_sign (2)" parent="." instance=ExtResource("17_zoo_info_sign")]
+position = Vector3(-75.2, 1.2, -126.7)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(2.0, 5.0, 2.0)
+
+[node name="fence_section (81)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-30.0, 48.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="monkey" parent="." instance=ExtResource("8_monkey")]
+position = Vector3(-39.6, 0.0, -254.8)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 5.0, 5.0)
+
+[node name="fence_section (50)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(60.0, 24.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (66)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 36.0, -170.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (76)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 36.0, -230.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (10)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 0.0, -260.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (73)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-30.0, 36.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (34)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-60.0, 12.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="visitor_bench (4)" parent="." instance=ExtResource("13_visitor_bench")]
+position = Vector3(-19.3, 0.0, -164.3)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 10.0)
+
+[node name="visitor_bench (2)" parent="." instance=ExtResource("13_visitor_bench")]
+position = Vector3(-68.93, 0.0, -195.8)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 10.0)
+
+[node name="fence_section (31)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(30.0, 12.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (58)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 24.0, -170.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="water_trough (5)" parent="." instance=ExtResource("14_water_trough")]
+position = Vector3(-21.4, 0.0, -233.9)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 5.0)
+
+[node name="savanna_tree (3)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(67.51, 0.0, -212.4)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="flamingo" parent="." instance=ExtResource("4_flamingo")]
+position = Vector3(64.63, -1.0, -224.2)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(2.0, 2.0, 2.0)
+
+[node name="rock_habitat (2)" parent="." instance=ExtResource("11_rock_habitat")]
+position = Vector3(36.89, 0.0, -151.34)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(2.0, 2.0, 2.0)
+
+[node name="fence_section (43)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(30.0, 24.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="giraffe" parent="." instance=ExtResource("5_giraffe")]
+position = Vector3(-36.3, 0.0, -235.5)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 5.0, 5.0)
+
+[node name="cage_bars (9)" parent="." instance=ExtResource("1_cage_bars")]
+position = Vector3(-15.0, 0.0, -230.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 3.0, 1.0)
+
+[node name="fence_section (53)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-30.0, 24.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="hay_bale_feeder (8)" parent="." instance=ExtResource("7_hay_bale_feeder")]
+position = Vector3(-54.1, 0.0, -220.1)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 5.0, 5.0)
+
+[node name="fence_section (29)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 12.0, -260.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (40)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-60.0, 24.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="savanna_tree (1)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(48.8, 0.0, -150.6)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="cage_bars (14)" parent="." instance=ExtResource("1_cage_bars")]
+position = Vector3(45.0, 0.0, -260.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 3.0, 1.0)
+
+[node name="fence_section (68)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 36.0, -230.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="savanna_tree (10)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(19.3, 0.0, -269.4)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="panda" parent="." instance=ExtResource("9_panda")]
+position = Vector3(-49.7, 0.0, -233.65)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 5.0, 5.0)
+
+[node name="fence_section (18)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 0.0, -200.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (5)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(60.0, 0.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (9)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 0.0, -230.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (78)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 36.0, -170.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="savanna_tree (4)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(67.51, 0.0, -240.1)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="rock_habitat (7)" parent="." instance=ExtResource("11_rock_habitat")]
+position = Vector3(-26.9, 0.0, -265.87)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(2.0, 2.0, 2.0)
+
+[node name="fence_section (30)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(60.0, 12.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="water_trough (1)" parent="." instance=ExtResource("14_water_trough")]
+position = Vector3(-52.3, 0.0, -271.3)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 5.0)
+
+[node name="fence_section (7)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 0.0, -170.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="cage_bars (8)" parent="." instance=ExtResource("1_cage_bars")]
+position = Vector3(30.0, 0.0, -245.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 3.0, 1.0)
+
+[node name="fence_section (85)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 48.0, -140.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (39)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 12.0, -140.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="savanna_tree (25)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(-68.7, 0.0, -265.1)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="savanna_tree (20)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(-21.5, 0.0, -269.4)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="fence_section (86)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 48.0, -170.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="hay_bale_feeder (7)" parent="." instance=ExtResource("7_hay_bale_feeder")]
+position = Vector3(-67.5, 0.0, -249.4)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 5.0, 5.0)
+
+[node name="fence_section (8)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 0.0, -200.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="savanna_tree (24)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(-67.38, 0.0, -219.8)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="fence_section (91)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(30.0, 48.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="pond_pool (2)" parent="." instance=ExtResource("10_pond_pool")]
+position = Vector3(27.1, 0.0, -134.93)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 1.0, 5.0)
+
+[node name="hay_bale_feeder (9)" parent="." instance=ExtResource("7_hay_bale_feeder")]
+position = Vector3(-38.5, 0.0, -220.1)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 5.0, 5.0)
+
+[node name="fence_section (89)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 48.0, -260.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (16)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 0.0, -260.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (59)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 24.0, -140.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="rock_habitat (3)" parent="." instance=ExtResource("11_rock_habitat")]
+position = Vector3(50.5, 0.0, -220.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(2.0, 2.0, 2.0)
+
+[node name="fence_section (23)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(30.0, 12.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="water_trough (8)" parent="." instance=ExtResource("14_water_trough")]
+position = Vector3(30.9, 0.0, -271.8)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 5.0)
+
+[node name="savanna_tree (22)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(-68.8, 0.0, -173.4)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="fence_section (37)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 12.0, -200.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="savanna_tree (8)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(42.01, 0.0, -212.4)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="cage_bars (3)" parent="." instance=ExtResource("1_cage_bars")]
+position = Vector3(30.0, 0.0, -215.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 3.0, 1.0)
+
+[node name="fence_section (14)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-30.0, 0.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (41)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-30.0, 24.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (47)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 24.0, -200.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="rock_habitat (5)" parent="." instance=ExtResource("11_rock_habitat")]
+position = Vector3(20.1, 0.0, -264.53)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(2.0, 2.0, 2.0)
+
+[node name="savanna_tree (13)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(11.53, 0.0, -198.4)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="savanna_tree (6)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(19.38, 0.0, -150.6)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="fence_section (80)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-60.0, 48.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="pond_pool (3)" parent="." instance=ExtResource("10_pond_pool")]
+position = Vector3(63.1, 0.0, -226.6)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(5.0, 1.0, 5.0)
+
+[node name="savanna_tree (2)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(60.3, 0.0, -174.3)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="visitor_bench (3)" parent="." instance=ExtResource("13_visitor_bench")]
+position = Vector3(-53.5, 0.0, -128.5)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 10.0)
+
+[node name="fence_section (97)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 48.0, -200.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="water_trough (6)" parent="." instance=ExtResource("14_water_trough")]
+position = Vector3(8.9, 0.0, -176.4)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 5.0)
+
+[node name="savanna_tree (9)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(28.6, 0.0, -218.6)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="rock_habitat (12)" parent="." instance=ExtResource("11_rock_habitat")]
+position = Vector3(-45.7, 0.0, -174.3)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(2.0, 2.0, 2.0)
+
+[node name="cage_bars (2)" parent="." instance=ExtResource("1_cage_bars")]
+position = Vector3(15.0, 0.0, -170.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(30.0, 3.0, 1.0)
+
+[node name="fence_section (83)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(30.0, 48.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="water_trough (3)" parent="." instance=ExtResource("14_water_trough")]
+position = Vector3(62.6, 0.0, -269.9)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 5.0)
+
+[node name="fence_section (56)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 24.0, -230.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (27)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 12.0, -200.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (6)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 0.0, -140.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (11)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(60.0, 0.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (46)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 24.0, -170.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (48)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 24.0, -230.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (88)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 48.0, -230.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="cage_bars (12)" parent="." instance=ExtResource("1_cage_bars")]
+position = Vector3(-15.0, 0.0, -260.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 3.0, 1.0)
+
+[node name="cage_bars (7)" parent="." instance=ExtResource("1_cage_bars")]
+position = Vector3(-45.0, 0.0, -230.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 3.0, 1.0)
+
+[node name="water_trough (4)" parent="." instance=ExtResource("14_water_trough")]
+position = Vector3(-69.6, 0.0, -233.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 5.0)
+
+[node name="fence_section (95)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 48.0, -260.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="savanna_tree (7)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(20.3, 0.0, -177.9)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="hay_bale_feeder (6)" parent="." instance=ExtResource("7_hay_bale_feeder")]
+position = Vector3(-21.4, 0.0, -249.4)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 5.0, 5.0)
+
+[node name="fence_section (84)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(60.0, 48.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="visitor_bench (5)" parent="." instance=ExtResource("13_visitor_bench")]
+position = Vector3(-23.3, 0.0, -192.6)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 10.0)
+
+[node name="cage_bars (16)" parent="." instance=ExtResource("1_cage_bars")]
+position = Vector3(-15.0, 0.0, -170.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 3.0, 1.0)
+
+[node name="fence_section (99)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 48.0, -140.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (67)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 36.0, -200.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="rock_habitat (8)" parent="." instance=ExtResource("11_rock_habitat")]
+position = Vector3(-68.66, 0.0, -261.68)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(2.0, 2.0, 2.0)
+
+[node name="fence_section (28)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 12.0, -230.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (33)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-30.0, 12.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (15)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-60.0, 0.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="savanna_tree (5)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(49.7, 0.0, -267.47)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="savanna_tree (23)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(-55.7, 0.0, -206.1)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="cage_bars (13)" parent="." instance=ExtResource("1_cage_bars")]
+position = Vector3(15.0, 0.0, -260.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 3.0, 1.0)
+
+[node name="fence_section (44)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(60.0, 24.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (93)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-30.0, 48.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (24)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(60.0, 12.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="zoo_info_sign (1)" parent="." instance=ExtResource("17_zoo_info_sign")]
+position = Vector3(-75.21, 1.2, -153.32)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(2.0, 5.0, 2.0)
+
+[node name="fence_section (63)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(30.0, 36.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="glass_wall" parent="." instance=ExtResource("6_glass_wall")]
+position = Vector3(-75.5, 0.0, -140.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(8.0, 8.5, 1.0)
+
+[node name="fence_section (51)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(30.0, 24.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (71)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(30.0, 36.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (87)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 48.0, -200.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="cage_bars (11)" parent="." instance=ExtResource("1_cage_bars")]
+position = Vector3(-45.0, 0.0, -260.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 3.0, 1.0)
+
+[node name="rock_habitat (9)" parent="." instance=ExtResource("11_rock_habitat")]
+position = Vector3(-62.7, 0.0, -224.2)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(2.0, 2.0, 2.0)
+
+[node name="fence_section (1)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-60.0, 0.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (49)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 24.0, -260.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (98)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 48.0, -170.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="savanna_tree (17)" parent="." instance=ExtResource("12_savanna_tree")]
+position = Vector3(-40.38, 0.0, -177.9)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(3.0, 3.0, 3.0)
+
+[node name="zoo_cart (2)" parent="." instance=ExtResource("15_zoo_cart")]
+position = Vector3(-30.06, 0.0, -157.51)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 5.0, 5.0)
+
+[node name="fence_section (20)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-60.0, 12.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (45)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(75.0, 24.0, -140.0)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (21)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-30.0, 12.0, -125.0)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="crocodile" parent="." instance=ExtResource("2_crocodile")]
+position = Vector3(60.31, -0.5, -133.98)
+rotation_degrees = Vector3(0, 90.0, 0)
+scale = Vector3(5.0, 5.0, 5.0)
+
+[node name="fence_section (12)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(30.0, 0.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="pond_pool (1)" parent="." instance=ExtResource("10_pond_pool")]
+position = Vector3(62.63, 0.0, -134.93)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(5.0, 1.0, 5.0)
+
+[node name="fence_section (57)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 24.0, -200.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="fence_section (96)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-75.0, 48.0, -230.0)
+rotation_degrees = Vector3(0, -90.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="rock_habitat (1)" parent="." instance=ExtResource("11_rock_habitat")]
+position = Vector3(64.87, 0.0, -147.71)
+rotation_degrees = Vector3(0, -180.0, 0)
+scale = Vector3(2.0, 2.0, 2.0)
+
+[node name="fence_section (54)" parent="." instance=ExtResource("3_fence_section")]
+position = Vector3(-60.0, 24.0, -275.0)
+rotation_degrees = Vector3(0, 0.0, 0)
+scale = Vector3(10.0, 10.0, 1.0)
+
+[node name="TrashBinLid" type="MeshInstance3D" parent="."]
+position = Vector3(-69.287, 9.01, -158.552)
+scale = Vector3(5, 1, 5)
+mesh = SubResource("SphereMesh_lid")
+surface_material_override/0 = SubResource("Material_lid")
