@@ -1,0 +1,7 @@
+{
+  "name": "com.awawas.hyraxdefender.core",
+  "displayName": "Hyrax Defender Core",
+  "version": "1.0.0",
+  "unity": "6000.0",
+  "description": "Engine-independent game logic shared by the Godot and Unity versions of Hyrax Defender."
+}
