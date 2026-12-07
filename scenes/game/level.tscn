@@ -22,6 +22,7 @@ tonemap_mode = 2
 fog_enabled = true
 fog_light_color = Color(0.86, 0.79, 0.66, 1)
 fog_density = 0.006
+fog_sky_affect = 0.0
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
 size = Vector2(1500, 1500)
