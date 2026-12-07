@@ -12,15 +12,10 @@ config_version=5
 
 config/name="Hyrax Defender"
 config/description="Arcade rail shooter: protect the rock hyraxes from predators."
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://scenes/menus/main_menu.tscn"
-config/features=PackedStringArray("4.7", "Forward Plus")
+config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://icon.svg"
-
-[autoload]
-
-GameState="*res://scripts/autoload/game_state.gd"
-HighScores="*res://scripts/autoload/high_scores.gd"
 
 [display]
 
@@ -30,6 +25,10 @@ window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[dotnet]
+
+project/assembly_name="HyraxDefender"
 
 [input]
 

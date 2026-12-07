@@ -4,7 +4,8 @@ namespace HyraxDefender.Core
 {
     /// <summary>
     /// Anything in play: a hyrax, a predator or a falling rock. The core moves and
-    /// animates it; a view only copies these values onto its model every frame.
+    /// animates it; a view only copies these values onto its model every frame, so the
+    /// animation is identical in every engine.
     /// </summary>
     public abstract class Actor
     {
@@ -13,25 +14,35 @@ namespace HyraxDefender.Core
         public abstract ActorKind Kind { get; }
         public abstract HitShape Hit { get; }
 
+        /// <summary>Gameplay position (what shots and catches use).</summary>
         public Vec3 Position { get; protected set; }
         /// <summary>Horizontal unit vector the actor faces.</summary>
         public Vec3 Facing { get; protected set; } = Vec3.Forward;
-        /// <summary>Uniform scale of the whole actor.</summary>
-        public float Scale { get; protected set; } = 1f;
+
+        // ---- Animation, for views only ----
+        /// <summary>Uniform scale of the whole model (includes the hit punch).</summary>
+        public float Scale => _baseScale * (1f + _punch);
+        /// <summary>Extra height of the whole model: gallop bounce, hops.</summary>
+        public float VisualOffsetY { get; protected set; }
+        /// <summary>Nose-down tilt in radians (lunges, dives).</summary>
+        public float Pitch { get; protected set; }
+        /// <summary>Turn on top of Facing, in radians, clockwise seen from above (slither, spin, glances).</summary>
+        public float YawOffset { get; protected set; }
         /// <summary>Hyrax only: height of the body above or below its burrow.</summary>
         public float BodyOffsetY { get; protected set; }
         /// <summary>Hyrax only: body scale (shrinks when captured).</summary>
         public float BodyScale { get; protected set; } = 1f;
-        /// <summary>Rock only: tumble angle around the local x axis, in radians.</summary>
+        /// <summary>Rock: tumble angle. Eagle: wing-beat angle. Radians.</summary>
         public float Spin { get; protected set; }
-        /// <summary>Shown above threats so they stand out; off once the threat is dealt with.</summary>
-        public bool ShowsThreatMarker => Kind != ActorKind.Hyrax && HitEnabled;
 
         public bool HitEnabled { get; protected set; } = true;
         /// <summary>Set when the actor has left play. The view removes its model.</summary>
         public bool Removed { get; protected set; }
 
         protected readonly Run Run;
+        protected float Age;
+        protected float _baseScale = 1f;
+        float _punch;
 
         protected Actor(Run run, Species species, Vec3 position)
         {
@@ -40,8 +51,18 @@ namespace HyraxDefender.Core
             Position = position;
         }
 
-        internal abstract void Step(float dt);
-        internal abstract void OnShot();
+        internal void Tick(float dt)
+        {
+            Age += dt;
+            _punch = MathF.Max(0f, _punch - dt * 3f);
+            Step(dt);
+        }
+
+        protected abstract void Step(float dt);
+        internal abstract void OnShot(Vec3 hitPoint);
+
+        /// <summary>Quick swell when hit, so the impact reads.</summary>
+        protected void PunchScale(float amount = 0.45f) => _punch = amount;
 
         protected void FaceToward(Vec3 target)
         {
@@ -100,7 +121,7 @@ namespace HyraxDefender.Core
         }
     }
 
-    /// <summary>Linear tween over time, driven by the core's fixed step.</summary>
+    /// <summary>Tween over time, driven by the core's fixed step.</summary>
     internal sealed class Tween
     {
         readonly float _duration;
@@ -141,31 +162,55 @@ namespace HyraxDefender.Core
         /// <summary>Raised once when the hyrax leaves play (escaped, captured or spooked).</summary>
         internal event Action Resolved;
 
+        /// <summary>True while a threat is on its way to this hyrax (the view can show alarm).</summary>
+        public bool Threatened { get; internal set; }
+        /// <summary>0..1 share of the exposure time left; the view can show a timer ring.</summary>
+        public float ExposureLeft => _gone ? 0f : Ease.Clamp01(1f - Age / _exposureTime);
+
         readonly float _exposureTime;
-        float _age;
+        readonly float _glancePhase;
         bool _gone;
         Tween _popTween, _exitTween;
 
-        internal Hyrax(Run run, Vec3 position, Vec3 facing, float exposureTime)
+        internal Hyrax(Run run, Vec3 position, Vec3 facing, float exposureTime, float glancePhase)
             : base(run, Species.Hyrax, position)
         {
             Facing = facing;
             _exposureTime = exposureTime;
+            _glancePhase = glancePhase;
             BodyOffsetY = -1f;
-            _popTween = new Tween(0.25f, t => BodyOffsetY = -1f + Ease.BackOut(t));
+            _popTween = new Tween(0.22f, t => BodyOffsetY = -1f + Ease.BackOut(t));
         }
 
         public bool IsVulnerable => !_gone;
 
-        internal override void Step(float dt)
+        protected override void Step(float dt)
         {
-            _popTween?.Step(dt);
-            _exitTween?.Step(dt);
-            _age += dt;
-            if (!_gone && _age >= _exposureTime && Resolve())
+            if (_popTween != null)
             {
-                Run.Score.HyraxSaved();
-                DuckAway();
+                _popTween.Step(dt);
+                if (_popTween.Finished)
+                    _popTween = null;
+            }
+            if (!_gone && _popTween == null)
+            {
+                // Alive and foraging: breathe, glance around, look nervous when hunted.
+                float speed = Threatened ? 3.2f : 1.4f;
+                YawOffset = MathF.Sin(Age * speed + _glancePhase) * (Threatened ? 0.6f : 0.35f);
+                BodyOffsetY = MathF.Abs(MathF.Sin(Age * (Threatened ? 14f : 6f))) * (Threatened ? 0.06f : 0.03f);
+            }
+            _exitTween?.Step(dt);
+            if (!_gone && Age >= _exposureTime && Resolve())
+            {
+                int points = Run.Score.HyraxSaved();
+                Run.Raise(FeedbackKind.Saved, Position + Vec3.Up * 1.2f, points);
+                // Happy hop, then back into the burrow.
+                float from = BodyOffsetY;
+                _exitTween = new Tween(0.35f, t =>
+                {
+                    float hop = 4f * t * (1f - t) * 0.45f;
+                    BodyOffsetY = from + (-1f - from) * (t * t) + hop;
+                }, () => Removed = true);
             }
         }
 
@@ -174,16 +219,29 @@ namespace HyraxDefender.Core
             if (!Resolve())
                 return;
             Run.Score.HyraxCaptured();
+            Run.Raise(FeedbackKind.Captured, Position + Vec3.Up * 1.2f, 0);
             _popTween = null;
-            _exitTween = new Tween(0.2f, t => BodyScale = 1f + (0.01f - 1f) * t, () => Removed = true);
+            _exitTween = new Tween(0.25f, t =>
+            {
+                BodyScale = 1f + (0.01f - 1f) * t;
+                YawOffset += 0.6f;
+            }, () => Removed = true);
         }
 
-        internal override void OnShot()
+        internal override void OnShot(Vec3 hitPoint)
         {
             if (!Resolve())
                 return;
-            Run.Score.HyraxSpooked();
-            DuckAway();
+            int points = Run.Score.HyraxSpooked();
+            Run.Raise(FeedbackKind.Spooked, Position + Vec3.Up * 1.2f, points);
+            PunchScale(0.3f);
+            _popTween = null;
+            float from = BodyOffsetY;
+            _exitTween = new Tween(0.3f, t =>
+            {
+                YawOffset = MathF.Sin(t * 40f) * 0.5f * (1f - t);
+                BodyOffsetY = from + (-1f - from) * t * t;
+            }, () => Removed = true);
         }
 
         bool Resolve()
@@ -194,13 +252,6 @@ namespace HyraxDefender.Core
             HitEnabled = false;
             Resolved?.Invoke();
             return true;
-        }
-
-        void DuckAway()
-        {
-            _popTween = null;
-            float from = BodyOffsetY;
-            _exitTween = new Tween(0.2f, t => BodyOffsetY = from + (-1f - from) * t, () => Removed = true);
         }
     }
 
@@ -219,11 +270,14 @@ namespace HyraxDefender.Core
         public PredatorStats Stats { get; }
         public Mode State { get; private set; } = Mode.Stalking;
         public bool WillRush { get; }
+        /// <summary>0..1 progress of a rush toward the screen (for a growing warning).</summary>
+        public float RushProgress { get; private set; }
 
         readonly Hyrax _prey;
         readonly float _rushTriggerDistance;
         Vec3 _rushFrom;
         float _rushElapsed;
+        float _gait;
         Tween _fleeTween;
 
         internal Predator(Run run, Species species, Vec3 position, Hyrax prey, bool willRush)
@@ -236,25 +290,58 @@ namespace HyraxDefender.Core
             _rushTriggerDistance = Vec3.Distance(position, StrikePoint) * 0.5f;
             FaceToward(StrikePoint);
             prey.Resolved += OnPreyResolved;
+            prey.Threatened = true;
+            // Pop in instead of appearing at full size.
+            _baseScale = 0.2f;
         }
 
         Vec3 StrikePoint => _prey.Position + Vec3.Up * Stats.StrikeHeight;
 
-        internal override void Step(float dt)
+        protected override void Step(float dt)
         {
+            if (State != Mode.Fleeing && _baseScale < 1f)
+                _baseScale = MathF.Min(1f, _baseScale + dt * 6f);
             switch (State)
             {
                 case Mode.Stalking: Stalk(dt); break;
                 case Mode.Rushing: Rush(dt); break;
                 case Mode.Fleeing: _fleeTween?.Step(dt); break;
             }
+            Animate(dt);
         }
 
-        internal override void OnShot()
+        void Animate(float dt)
         {
             if (State == Mode.Fleeing)
                 return;
-            Run.Score.Tag(State == Mode.Rushing ? Stats.RushPoints : Stats.Points);
+            float pace = State == Mode.Rushing ? 2.2f : 1f;
+            _gait += dt * Stats.Speed * 2.4f * pace;
+            switch (Species)
+            {
+                case Species.Eagle:
+                    Spin = MathF.Sin(_gait * 2.2f) * 0.6f; // wing beat
+                    VisualOffsetY = MathF.Sin(_gait * 2.2f + 1f) * 0.15f;
+                    Pitch = 0.35f; // diving
+                    break;
+                case Species.Snake:
+                    YawOffset = MathF.Sin(_gait * 1.6f) * 0.35f;
+                    Pitch = State == Mode.Rushing ? -0.25f : 0f; // rears up to strike
+                    break;
+                default:
+                    VisualOffsetY = MathF.Abs(MathF.Sin(_gait)) * 0.18f; // gallop
+                    Pitch = (State == Mode.Rushing ? 0.22f : 0.05f) + MathF.Sin(_gait * 2f) * 0.05f;
+                    break;
+            }
+        }
+
+        internal override void OnShot(Vec3 hitPoint)
+        {
+            if (State == Mode.Fleeing)
+                return;
+            bool rushing = State == Mode.Rushing;
+            int points = Run.Score.Tag(rushing ? Stats.RushPoints : Stats.Points);
+            Run.Raise(rushing ? FeedbackKind.RushStopped : FeedbackKind.Tagged, hitPoint, points);
+            PunchScale();
             Flee();
         }
 
@@ -286,13 +373,17 @@ namespace HyraxDefender.Core
             _rushFrom = Position;
             _rushElapsed = 0f;
             _prey.Resolved -= OnPreyResolved;
+            _prey.Threatened = false;
             Run.Score.NotifyRush();
+            Run.AddShake(0.25f);
+            Run.AddFovKick(1f);
         }
 
         void Rush(float dt)
         {
             _rushElapsed += dt;
             float t = Ease.Clamp01(_rushElapsed / Stats.RushTimeLimit);
+            RushProgress = t;
             Pose camera = Run.Camera;
             Vec3 goal = camera.Position + camera.Forward * 1.5f + Vec3.Down * 0.4f;
             FaceToward(goal);
@@ -301,6 +392,9 @@ namespace HyraxDefender.Core
             if (t >= 1f)
             {
                 Run.Score.TakeDamage();
+                Run.Raise(FeedbackKind.Damage, camera.Position + camera.Forward * 2f, 0);
+                Run.AddShake(0.9f);
+                Run.HitStop(0.12f, 0.15f);
                 Removed = true;
             }
         }
@@ -312,14 +406,19 @@ namespace HyraxDefender.Core
             State = Mode.Fleeing;
             HitEnabled = false;
             _prey.Resolved -= OnPreyResolved;
+            _prey.Threatened = false;
             Vec3 away = (Position - Run.Camera.Position).Flat.Normalized * 6f;
             if (Stats.Flies)
                 away += Vec3.Up * 6f;
             Vec3 from = Position, to = Position + away;
-            _fleeTween = new Tween(0.6f, t =>
+            float startYaw = YawOffset;
+            _fleeTween = new Tween(0.55f, t =>
             {
                 Position = Vec3.Lerp(from, to, t);
-                Scale = 1f + (0.05f - 1f) * t;
+                VisualOffsetY = 4f * t * (1f - t) * 1.2f; // startled leap
+                YawOffset = startYaw + t * t * 9f;        // spin away
+                Pitch = -0.3f * (1f - t);
+                _baseScale = 1f + (0.05f - 1f) * t * t;
             }, () => Removed = true);
         }
 
@@ -340,7 +439,13 @@ namespace HyraxDefender.Core
         public override ActorKind Kind => ActorKind.Rock;
         public override HitShape Hit => SpeciesCatalog.RockHit;
 
+        /// <summary>Where the rock will land; views mark it on the ground.</summary>
+        public Vec3 TargetPoint { get; }
+        /// <summary>0 at the drop height, 1 on impact (for a tightening ground marker).</summary>
+        public float FallProgress { get; private set; }
+
         readonly Hyrax _prey;
+        readonly float _startHeight;
         float _fallSpeed;
         bool _done;
         Tween _breakTween;
@@ -348,9 +453,12 @@ namespace HyraxDefender.Core
         internal FallingRock(Run run, Vec3 position, Hyrax prey) : base(run, Species.FallingRock, position)
         {
             _prey = prey;
+            prey.Threatened = true;
+            _startHeight = position.Y;
+            TargetPoint = position.WithY(0f);
         }
 
-        internal override void Step(float dt)
+        protected override void Step(float dt)
         {
             if (_done)
             {
@@ -359,31 +467,37 @@ namespace HyraxDefender.Core
             }
             _fallSpeed += SpeciesCatalog.RockFallAcceleration * dt;
             Position = Position.WithY(Position.Y - _fallSpeed * dt);
-            Spin += dt * 4f;
+            FallProgress = Ease.Clamp01((_startHeight - Position.Y) / (_startHeight - GroundHeight));
+            Spin += dt * 5f;
             if (Position.Y <= GroundHeight)
                 Land();
         }
 
-        internal override void OnShot()
+        internal override void OnShot(Vec3 hitPoint)
         {
             if (_done)
                 return;
-            Run.Score.Tag(SpeciesCatalog.RockPoints);
-            BreakApart();
+            int points = Run.Score.Tag(SpeciesCatalog.RockPoints);
+            Run.Raise(FeedbackKind.Tagged, hitPoint, points);
+            PunchScale(0.6f);
+            BreakApart(0.18f);
         }
 
         void Land()
         {
             if (!_prey.Removed && _prey.IsVulnerable && (_prey.Position - Position).Flat.Length <= ImpactRadius)
                 _prey.Capture();
-            BreakApart();
+            Run.Raise(FeedbackKind.RockLanded, Position, 0);
+            Run.AddShake(0.12f);
+            BreakApart(0.12f);
         }
 
-        void BreakApart()
+        void BreakApart(float duration)
         {
             _done = true;
             HitEnabled = false;
-            _breakTween = new Tween(0.15f, t => Scale = 1f + (0.01f - 1f) * t, () => Removed = true);
+            _prey.Threatened = false;
+            _breakTween = new Tween(duration, t => _baseScale = 1f + (0.01f - 1f) * t, () => Removed = true);
         }
     }
 }

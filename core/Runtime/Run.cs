@@ -14,11 +14,38 @@ namespace HyraxDefender.Core
         public ShotOutcome(bool fired, bool hit, Vec3 flashPoint) { Fired = fired; Hit = hit; FlashPoint = flashPoint; }
     }
 
+    public enum FeedbackKind { Tagged, RushStopped, Saved, Spooked, Captured, Missed, Damage, RockLanded }
+
+    /// <summary>Something worth a popup, sound or particle burst, at a point in core space.</summary>
+    public readonly struct Feedback
+    {
+        public readonly FeedbackKind Kind;
+        public readonly Vec3 Point;
+        /// <summary>Score change (negative for a spook); 0 when no points moved.</summary>
+        public readonly int Points;
+        public readonly int Multiplier;
+        public Feedback(FeedbackKind kind, Vec3 point, int points, int multiplier)
+        {
+            Kind = kind; Point = point; Points = points; Multiplier = multiplier;
+        }
+
+        /// <summary>Popup text, the same in every engine; null for no popup.</summary>
+        public string PopupText => Kind switch
+        {
+            FeedbackKind.Tagged => Multiplier > 1 ? $"+{Points}  x{Multiplier}" : $"+{Points}",
+            FeedbackKind.RushStopped => $"STOPPED!  +{Points}",
+            FeedbackKind.Saved => $"SAFE  +{Points}",
+            FeedbackKind.Spooked => $"DON'T SHOOT HYRAXES  {Points}",
+            FeedbackKind.Captured => "CAUGHT!",
+            _ => null,
+        };
+    }
+
     /// <summary>
     /// One play-through of a stage: the whole game simulation. Views call Update every
-    /// frame, forward Fire and Reload, and draw Camera, Actors and Props. The simulation
-    /// runs in fixed 1/60 s steps, so a given stage, seed and input give the same run in
-    /// every engine.
+    /// frame, forward Fire and Reload, and draw RenderCamera, Actors and Props. The
+    /// simulation runs in fixed 1/60 s steps, so a given stage, seed and input give the
+    /// same run in every engine, which is also how a run moves between engines.
     /// </summary>
     public sealed class Run
     {
@@ -26,11 +53,11 @@ namespace HyraxDefender.Core
         public const float ShotRange = 200f;
         public const float MissFlashDistance = 25f;
         /// <summary>No new encounters this close to the end of the track.</summary>
-        public const float EndQuietTime = 6f;
+        public const float EndQuietTime = 4f;
 
         // Encounter placement
-        const float SpawnDistanceMin = 16f, SpawnDistanceMax = 24f, SpawnLateralRange = 6f;
-        const float ThreatDelayMin = 0.4f, ThreatDelayMax = 1f;
+        const float SpawnDistanceMin = 15f, SpawnDistanceMax = 23f, SpawnLateralRange = 7f;
+        const float ThreatDelayMin = 0.3f, ThreatDelayMax = 0.8f;
         const float RockDropHeight = 9f;
 
         public StageDef Stage { get; }
@@ -38,6 +65,8 @@ namespace HyraxDefender.Core
         public ScoreKeeper Score { get; }
         public IReadOnlyList<Actor> Actors => _actors;
         public IReadOnlyList<PropPlacement> Props { get; }
+        /// <summary>Every input so far; enough to rebuild this exact run anywhere.</summary>
+        public RunRecord Record { get; }
 
         /// <summary>Simulated seconds since the run started.</summary>
         public float Elapsed { get; private set; }
@@ -45,14 +74,14 @@ namespace HyraxDefender.Core
         public float Progress { get; private set; }
         /// <summary>Camera at the last simulation step (what shots and rushes use).</summary>
         public Pose Camera { get; private set; }
-        /// <summary>Camera between steps, for smooth drawing at any frame rate.</summary>
-        public Pose RenderCamera => CameraAt(Elapsed + (Score.RunActive ? _accumulator : 0f));
         public int StepCount { get; private set; }
 
         /// <summary>Raised when an actor enters play, so the view can create its model.</summary>
         public event Action<Actor> ActorSpawned;
         /// <summary>Raised when an actor leaves play, so the view can drop its model.</summary>
         public event Action<Actor> ActorRemoved;
+        /// <summary>Hits, saves, spooks... for popups, particles and sounds.</summary>
+        public event Action<Feedback> FeedbackRaised;
 
         readonly Rng _rng;
         readonly List<Actor> _actors = new List<Actor>();
@@ -62,6 +91,12 @@ namespace HyraxDefender.Core
         int _nextActorId = 1;
         bool _started;
 
+        // Juice
+        float _shake;
+        float _fovKick;
+        float _hitStopTime;
+        float _hitStopScale = 1f;
+
         /// <param name="seed">Encounter seed; null uses the stage's own seed (same pattern every run).</param>
         /// <param name="highScores">Board to submit the final score to; null to skip.</param>
         public Run(StageDef stage, HighScores highScores = null, int? seed = null, Rail rail = null)
@@ -69,10 +104,43 @@ namespace HyraxDefender.Core
             Stage = stage;
             Rail = rail ?? Rail.Default();
             Score = new ScoreKeeper(stage, highScores);
-            _rng = new Rng((ulong)(seed ?? stage.RngSeed));
+            int actualSeed = seed ?? stage.RngSeed;
+            _rng = new Rng((ulong)actualSeed);
+            Record = new RunRecord(stage.Id, actualSeed);
             Props = Scenery.Scatter(stage, Rail);
             Camera = CameraAt(0f);
             _nextEncounterTime = stage.FirstEncounterDelay;
+        }
+
+        /// <summary>
+        /// Rebuilds a run from its record (fast-forwarding every step and input) so it can
+        /// continue live. Used when the player switches engines mid-run.
+        /// </summary>
+        public static Run Resume(RunRecord record, HighScores highScores)
+        {
+            var stage = Stages.ById(record.StageId) ?? Stages.Canyon;
+            var run = new Run(stage, highScores, record.Seed);
+            run.Start();
+            int input = 0;
+            var inputs = record.Inputs;
+            while (true)
+            {
+                while (input < inputs.Count && inputs[input].Step == run.StepCount)
+                {
+                    var e = inputs[input++];
+                    if (e.Kind == RunRecord.InputKind.Fire)
+                        run.Fire(e.Origin, e.Direction);
+                    else
+                        run.Reload();
+                }
+                if (run.StepCount >= record.Steps || !run.Score.RunActive)
+                    break;
+                run.Step(StepSeconds);
+            }
+            run._shake = 0f;
+            run._fovKick = 0f;
+            run._hitStopTime = 0f;
+            return run;
         }
 
         /// <summary>Starts the clock and sends the initial HUD values. Subscribe to events first.</summary>
@@ -89,7 +157,15 @@ namespace HyraxDefender.Core
         {
             if (!_started || !Score.RunActive)
                 return;
-            _accumulator += Math.Min(deltaSeconds, 0.25f);
+            deltaSeconds = Math.Min(deltaSeconds, 0.25f);
+            if (_hitStopTime > 0f)
+            {
+                _hitStopTime -= deltaSeconds;
+                deltaSeconds *= _hitStopScale;
+            }
+            _shake = MathF.Max(0f, _shake - deltaSeconds * 2.2f);
+            _fovKick = MathF.Max(0f, _fovKick - deltaSeconds * 1.6f);
+            _accumulator += deltaSeconds;
             while (_accumulator >= StepSeconds && Score.RunActive)
             {
                 _accumulator -= StepSeconds;
@@ -106,6 +182,7 @@ namespace HyraxDefender.Core
             if (!Score.TryFire())
                 return new ShotOutcome(false, false, origin);
             direction = direction.Normalized;
+            Record.Add(new RunRecord.Input(StepCount, RunRecord.InputKind.Fire, origin, direction));
             Actor best = null;
             float bestDistance = ShotRange;
             foreach (var actor in _actors)
@@ -122,20 +199,71 @@ namespace HyraxDefender.Core
             if (best == null)
             {
                 Score.Miss();
-                return new ShotOutcome(true, false, origin + direction * MissFlashDistance);
+                Vec3 missPoint = origin + direction * MissFlashDistance;
+                Raise(FeedbackKind.Missed, missPoint, 0);
+                return new ShotOutcome(true, false, missPoint);
             }
-            best.OnShot();
-            return new ShotOutcome(true, true, origin + direction * bestDistance);
+            Vec3 hitPoint = origin + direction * bestDistance;
+            best.OnShot(hitPoint);
+            if (best.Kind != ActorKind.Hyrax)
+            {
+                HitStop(0.05f, 0.1f);
+                AddShake(0.06f);
+            }
+            return new ShotOutcome(true, true, hitPoint);
         }
 
-        public void Reload() => Score.StartReload(Elapsed);
+        public void Reload()
+        {
+            if (!Score.RunActive || Score.Reloading || Score.Ammo == ScoreKeeper.MaxAmmo)
+                return;
+            Record.Add(new RunRecord.Input(StepCount, RunRecord.InputKind.Reload, Vec3.Zero, Vec3.Zero));
+            Score.StartReload(Elapsed);
+        }
+
+        // ---------------- Camera and juice ----------------
+
+        /// <summary>Camera to draw this frame: between steps, plus shake.</summary>
+        public Pose RenderCamera
+        {
+            get
+            {
+                float time = Elapsed + (Score.RunActive ? _accumulator : 0f);
+                Pose pose = CameraAt(time);
+                if (_shake <= 0f)
+                    return pose;
+                float amount = _shake * _shake * 0.35f;
+                Vec3 offset = pose.Right * (MathF.Sin(time * 71f) + MathF.Sin(time * 37f)) * 0.5f * amount
+                            + pose.Up * (MathF.Sin(time * 53f + 1.3f) + MathF.Sin(time * 29f)) * 0.5f * amount;
+                return new Pose(pose.Position + offset, pose.Forward, pose.Up);
+            }
+        }
+
+        /// <summary>Vertical field of view to draw this frame (widens during rushes).</summary>
+        public float RenderFieldOfView => CameraRig.FieldOfView + 9f * _fovKick;
+
+        internal void AddShake(float amount) => _shake = MathF.Min(1f, _shake + amount);
+        internal void AddFovKick(float amount) => _fovKick = MathF.Min(1f, _fovKick + amount);
+
+        /// <summary>Briefly slows time so a hit lands with weight. Doesn't change the simulation.</summary>
+        internal void HitStop(float seconds, float timeScale)
+        {
+            _hitStopTime = MathF.Max(_hitStopTime, seconds);
+            _hitStopScale = timeScale;
+        }
+
+        internal void Raise(FeedbackKind kind, Vec3 point, int points) =>
+            FeedbackRaised?.Invoke(new Feedback(kind, point, points, Score.Multiplier));
 
         Pose CameraAt(float time) =>
             CameraRig.FromRail(Rail.SampleRatio(Stage.DurationSec > 0f ? time / Stage.DurationSec : 1f));
 
+        // ---------------- Simulation ----------------
+
         void Step(float dt)
         {
             StepCount++;
+            Record.Steps = StepCount;
             Elapsed += dt;
             Progress = Ease.Clamp01(Elapsed / Stage.DurationSec);
             Camera = CameraAt(Elapsed);
@@ -143,8 +271,12 @@ namespace HyraxDefender.Core
 
             if (Elapsed >= _nextEncounterTime && Elapsed < Stage.DurationSec - EndQuietTime)
             {
-                SpawnEncounter();
-                _nextEncounterTime += _rng.Range(Stage.EncounterIntervalMin, Stage.EncounterIntervalMax);
+                SpawnEncounter(0f);
+                float doubleChance = Stage.DoubleChanceStart + (Stage.DoubleChanceEnd - Stage.DoubleChanceStart) * Progress;
+                if (_rng.NextFloat() < doubleChance)
+                    SpawnEncounter(_rng.Range(0.3f, 0.7f));
+                float pace = 1f + (Stage.EndIntervalScale - 1f) * Progress;
+                _nextEncounterTime += _rng.Range(Stage.EncounterIntervalMin, Stage.EncounterIntervalMax) * pace;
             }
 
             for (int i = 0; i < _scheduled.Count; i++)
@@ -157,7 +289,7 @@ namespace HyraxDefender.Core
             }
 
             for (int i = 0; i < _actors.Count; i++)
-                _actors[i].Step(dt);
+                _actors[i].Tick(dt);
             for (int i = _actors.Count - 1; i >= 0; i--)
             {
                 if (!_actors[i].Removed)
@@ -178,7 +310,7 @@ namespace HyraxDefender.Core
             ActorSpawned?.Invoke(actor);
         }
 
-        void SpawnEncounter()
+        void SpawnEncounter(float extraDelay)
         {
             Pose camera = Camera;
             Vec3 forward = camera.Forward.Flat.Normalized;
@@ -188,7 +320,8 @@ namespace HyraxDefender.Core
                 + right * _rng.Range(-SpawnLateralRange, SpawnLateralRange);
             spot = spot.WithY(0f);
 
-            var hyrax = new Hyrax(this, spot, (camera.Position.WithY(0f) - spot).Normalized, Stage.HyraxExposureTime);
+            var hyrax = new Hyrax(this, spot, (camera.Position.WithY(0f) - spot).Normalized,
+                Stage.HyraxExposureTime + extraDelay, _rng.Range(0f, 6.28f));
             Add(hyrax);
             Score.HyraxSpawned();
 
@@ -198,7 +331,7 @@ namespace HyraxDefender.Core
                 return;
             Vec3 side = right * (_rng.NextFloat() < 0.5f ? 1f : -1f);
             bool willRush = _rng.NextFloat() < Stage.RushChance;
-            float delay = _rng.Range(ThreatDelayMin, ThreatDelayMax);
+            float delay = _rng.Range(ThreatDelayMin, ThreatDelayMax) + extraDelay;
             Species species = threat switch
             {
                 0 => Species.Eagle,

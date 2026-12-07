@@ -14,14 +14,30 @@ namespace HyraxDefender.Core.Tests
     {
         static int _failures;
 
-        static int Main()
+        static int Main(string[] args)
         {
+            // dotnet run -- handoff <stage> <seconds>: play that long with the bot and leave
+            // a handoff file, so launching either engine build continues that run.
+            if (args.Length == 3 && args[0] == "handoff")
+            {
+                var run = new Core.Run(Stages.ById(args[1]) ?? Stages.Canyon);
+                run.Start();
+                int steps = (int)(float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) * 60f);
+                while (run.StepCount < steps && run.Score.RunActive)
+                    Replay.StepWithBot(run);
+                Directory.CreateDirectory(EngineSwitch.DataFolder);
+                File.WriteAllText(Path.Combine(EngineSwitch.DataFolder, "handoff.txt"), run.Record.Serialize());
+                Console.WriteLine($"Handoff written: {ReplayBot.Digest(run)} actors={run.Actors.Count}");
+                return 0;
+            }
+
             Check("PCG32 is deterministic", new Rng(42).NextUInt() == new Rng(42).NextUInt());
             Check("PCG32 floats stay in [0,1)", AllFloatsInRange());
             ScoringRules();
             HitTests();
             HighScoreFile();
             FrameRateIndependence();
+            HandoffResume();
 
             Console.WriteLine();
             foreach (var stage in Stages.All)
@@ -60,7 +76,7 @@ namespace HyraxDefender.Core.Tests
             var run = new Run(Stages.Canyon);
             run.Start();
             var s = run.Score;
-            Check("starts with 3 lives and 6 pellets", s.Lives == 3 && s.Ammo == 6);
+            Check("starts with 3 lives and 8 pellets", s.Lives == 3 && s.Ammo == 8);
             for (int i = 0; i < 5; i++)
                 s.Tag(100);
             Check("5th tag reaches x2 and already scores double", s.Multiplier == 2 && s.Score == 600);
@@ -109,6 +125,30 @@ namespace HyraxDefender.Core.Tests
             File.Delete(path);
         }
 
+        static void HandoffResume()
+        {
+            // Play half a stage, hand the record over as text, rebuild it, and finish both
+            // copies with the same bot: they must end identically.
+            foreach (var stage in Stages.All)
+            {
+                var original = new Run(stage);
+                original.Start();
+                int half = (int)(stage.DurationSec * 30f);
+                while (original.StepCount < half && original.Score.RunActive)
+                    Replay.StepWithBot(original);
+                string text = original.Record.Serialize();
+                var resumed = Run.Resume(RunRecord.Parse(text), null);
+                bool sameAtHandoff = ReplayBot.Digest(resumed) == ReplayBot.Digest(original) &&
+                                     resumed.Actors.Count == original.Actors.Count;
+                while (original.Score.RunActive)
+                    Replay.StepWithBot(original);
+                while (resumed.Score.RunActive)
+                    Replay.StepWithBot(resumed);
+                Check($"{stage.Id}: run resumed from its record matches at handoff and at the end",
+                    sameAtHandoff && ReplayBot.Digest(resumed) == ReplayBot.Digest(original));
+            }
+        }
+
         static void FrameRateIndependence()
         {
             // The same 20 simulated seconds at 30, 60 and 144 fps must give the same state.
@@ -136,12 +176,15 @@ namespace HyraxDefender.Core.Tests
             var run = new Core.Run(stage);
             run.Start();
             while (run.Score.RunActive)
-            {
-                run.Step();
-                if (ReplayBot.Decide(run, out Vec3 target))
-                    run.Fire(run.Camera.Position, target - run.Camera.Position);
-            }
+                StepWithBot(run);
             return ReplayBot.Digest(run);
+        }
+
+        public static void StepWithBot(Core.Run run)
+        {
+            run.Step();
+            if (ReplayBot.Decide(run, out Vec3 target))
+                run.Fire(run.Camera.Position, target - run.Camera.Position);
         }
     }
 }

@@ -17,6 +17,10 @@ namespace HyraxDefender
             (Keyboard.current != null &&
              (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.rKey.wasPressedThisFrame));
 
+        /// <summary>Tab: hand the run over to the Godot build.</summary>
+        public static bool SwitchEnginePressed =>
+            Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame;
+
         public static bool PausePressed =>
             Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
 

@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://2n0rj3fmfn5v"]
 
-[ext_resource type="Script" uid="uid://nnni2brcnt6f" path="res://scripts/game/level.gd" id="1_level"]
+[ext_resource type="Script" path="res://scripts/game/Level.cs" id="1_level"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="2_hud"]
 [ext_resource type="AudioStream" uid="uid://dl1tiggcp7a62" path="res://assets/audio/gunshot.mp3" id="3_dtmi3"]
 [ext_resource type="PackedScene" path="res://scenes/environment/zoo.tscn" id="4_zoo"]
