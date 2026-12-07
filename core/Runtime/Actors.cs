@@ -24,8 +24,6 @@ namespace HyraxDefender.Core
         public float BodyScale { get; protected set; } = 1f;
         /// <summary>Rock only: tumble angle around the local x axis, in radians.</summary>
         public float Spin { get; protected set; }
-        /// <summary>Shown above threats so they stand out; off once the threat is dealt with.</summary>
-        public bool ShowsThreatMarker => Kind != ActorKind.Hyrax && HitEnabled;
 
         public bool HitEnabled { get; protected set; } = true;
         /// <summary>Set when the actor has left play. The view removes its model.</summary>

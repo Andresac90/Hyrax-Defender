@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.awawas.hyraxdefender.core": "file:../../core",
     "com.unity.ai.navigation": "2.0.14",
     "com.unity.cloud.gltfast": "6.21.0",
     "com.unity.collab-proxy": "2.13.6",

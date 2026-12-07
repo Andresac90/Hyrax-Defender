@@ -10,7 +10,7 @@ namespace HyraxDefender.Core
         public const string Tagline = "Protect the colony. Tag the predators. Never shoot a hyrax.";
         public const string Reloading = "RELOADING...";
         public const string ReloadPrompt = "RELOAD!   Right-click / Space";
-        public const string RushWarning = "! RUSH !";
+        public const string RushWarning = "LOOK OUT!";
         public const string Paused = "PAUSED";
         public const string Resume = "Resume";
         public const string Restart = "Restart";
