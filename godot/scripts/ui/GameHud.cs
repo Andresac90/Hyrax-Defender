@@ -78,6 +78,7 @@ namespace HyraxDefender
             _score.Damaged += OnDamaged;
             _score.RushStarted += OnRushStarted;
             _score.RunEnded += OnRunEnded;
+            level.Run.Announced += ShowBanner;
         }
 
         public override void _EnterTree() => LinkNode.Message += ShowMessage;
@@ -97,6 +98,8 @@ namespace HyraxDefender
             _score.Damaged -= OnDamaged;
             _score.RushStarted -= OnRushStarted;
             _score.RunEnded -= OnRunEnded;
+            if (_level?.Run != null)
+                _level.Run.Announced -= ShowBanner;
         }
 
         public override void _Process(double delta)
@@ -197,15 +200,19 @@ namespace HyraxDefender
                 FeedbackKind.Spooked => new Color(1f, 0.4f, 0.3f),
                 FeedbackKind.Captured => new Color(1f, 0.4f, 0.3f),
                 FeedbackKind.RushStopped => new Color(1f, 0.6f, 0.2f),
-                _ => new Color(1f, 0.9f, 0.35f),
+                FeedbackKind.ExtraLife => new Color(0.55f, 1f, 0.55f),
+                FeedbackKind.Bonus => new Color(1f, 0.8f, 0.1f),
+                _ => feedback.HasBonus ? new Color(1f, 0.75f, 0.2f) : new Color(1f, 0.9f, 0.35f),
             };
-            int size = feedback.Kind == FeedbackKind.RushStopped ? 44 : feedback.Multiplier >= 4 ? 40 : 32;
+            int size = feedback.Kind == FeedbackKind.Bonus || feedback.Kind == FeedbackKind.ExtraLife ? 50
+                : feedback.Kind == FeedbackKind.RushStopped || feedback.HasBonus ? 44
+                : feedback.Multiplier >= 4 ? 40 : 32;
             var label = UiKit.Label(this, size, color);
             label.Text = text;
-            label.Size = new Vector2(600f, 60f);
+            label.Size = new Vector2(600f, feedback.HasBonus ? 120f : 60f);
             label.PivotOffset = label.Size / 2f;
             MoveChild(label, 1);
-            _popups.Add((label, feedback.Point.ToGodot(), 0f, 0.9f));
+            _popups.Add((label, feedback.Point.ToGodot(), 0f, feedback.HasBonus ? 1.2f : 0.9f));
         }
 
         void UpdatePopups(float dt)
@@ -288,8 +295,18 @@ namespace HyraxDefender
 
         void OnDamaged() => _damage = 1f;
 
-        void OnRushStarted()
+        static readonly Color DangerColor = new Color(1f, 0.25f, 0.15f);
+        static readonly Color RewardColor = new Color(1f, 0.85f, 0.3f);
+
+        void OnRushStarted() => ShowBanner(HudText.RushWarning, true);
+
+        /// <summary>Big centre banner: red for danger ("STAMPEDE!"), gold for rewards ("COMBO x4!").</summary>
+        void ShowBanner(string text, bool danger)
         {
+            if (_score != null && !_score.RunActive)
+                return;
+            _warningLabel.Text = text;
+            _warningLabel.AddThemeColorOverride("font_color", danger ? DangerColor : RewardColor);
             _warningAge = 0f;
             _warningLabel.PivotOffset = _warningLabel.Size / 2f;
             _warningLabel.Show();

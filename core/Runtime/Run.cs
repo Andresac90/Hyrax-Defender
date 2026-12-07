@@ -14,7 +14,7 @@ namespace HyraxDefender.Core
         public ShotOutcome(bool fired, bool hit, Vec3 flashPoint) { Fired = fired; Hit = hit; FlashPoint = flashPoint; }
     }
 
-    public enum FeedbackKind { Tagged, RushStopped, Saved, Spooked, Captured, Missed, Damage, RockLanded }
+    public enum FeedbackKind { Tagged, RushStopped, Saved, Spooked, Captured, Missed, Damage, RockLanded, Bonus, ExtraLife }
 
     /// <summary>Something worth a popup, sound or particle burst, at a point in core space.</summary>
     public readonly struct Feedback
@@ -24,21 +24,30 @@ namespace HyraxDefender.Core
         /// <summary>Score change (negative for a spook); 0 when no points moved.</summary>
         public readonly int Points;
         public readonly int Multiplier;
-        public Feedback(FeedbackKind kind, Vec3 point, int points, int multiplier)
+        /// <summary>Skill bonuses earned by this tag ("QUICK  BULLSEYE"), or null.</summary>
+        public readonly string Label;
+        public Feedback(FeedbackKind kind, Vec3 point, int points, int multiplier, string label = null)
         {
-            Kind = kind; Point = point; Points = points; Multiplier = multiplier;
+            Kind = kind; Point = point; Points = points; Multiplier = multiplier; Label = label;
         }
+
+        /// <summary>True when the tag earned at least one skill bonus (views make it bigger).</summary>
+        public bool HasBonus => !string.IsNullOrEmpty(Label);
 
         /// <summary>Popup text, the same in every engine; null for no popup.</summary>
         public string PopupText => Kind switch
         {
-            FeedbackKind.Tagged => Multiplier > 1 ? $"+{Points}  x{Multiplier}" : $"+{Points}",
-            FeedbackKind.RushStopped => $"STOPPED!  +{Points}",
+            FeedbackKind.Tagged => (Multiplier > 1 ? $"+{Points}  x{Multiplier}" : $"+{Points}") + Suffix,
+            FeedbackKind.RushStopped => $"STOPPED!  +{Points}" + Suffix,
+            FeedbackKind.Bonus => $"BONUS  +{Points}",
+            FeedbackKind.ExtraLife => "+1 LIFE",
             FeedbackKind.Saved => $"SAFE  +{Points}",
             FeedbackKind.Spooked => $"DON'T SHOOT HYRAXES  {Points}",
             FeedbackKind.Captured => "CAUGHT!",
             _ => null,
         };
+
+        string Suffix => HasBonus ? "\n" + Label : "";
     }
 
     /// <summary>
@@ -59,6 +68,23 @@ namespace HyraxDefender.Core
         const float SpawnDistanceMin = 15f, SpawnDistanceMax = 23f, SpawnLateralRange = 7f;
         const float ThreatDelayMin = 0.3f, ThreatDelayMax = 0.8f;
         const float RockDropHeight = 9f;
+
+        // Skill bonuses (each adds to the tag's base points before the combo multiplier)
+        /// <summary>Tag a threat within this many seconds of it appearing: QUICK (+50%).</summary>
+        public const float QuickDrawTime = 1.2f;
+        /// <summary>Hit within this fraction of the hit shape's centre: BULLSEYE (+50%).</summary>
+        public const float BullseyeAim = 0.4f;
+        /// <summary>Stop a lunge (or rock) this far through: CLOSE CALL (+100%).</summary>
+        public const float CloseCallProgress = 0.6f;
+        /// <summary>Two tags within this many seconds: DOUBLE (+100%).</summary>
+        public const float DoubleTagWindow = 0.6f;
+
+        // Set pieces
+        /// <summary>Stampede waves start at these fractions of the track.</summary>
+        static readonly float[] StampedeAt = { 0.33f, 0.66f };
+        /// <summary>Last stretch of the stage: more doubles, and a banner.</summary>
+        public const float FinalStretchSeconds = 20f;
+        const float PodFirstMin = 10f, PodFirstMax = 16f, PodIntervalMin = 16f, PodIntervalMax = 24f;
 
         public StageDef Stage { get; }
         public Rail Rail { get; }
@@ -82,6 +108,8 @@ namespace HyraxDefender.Core
         public event Action<Actor> ActorRemoved;
         /// <summary>Hits, saves, spooks... for popups, particles and sounds.</summary>
         public event Action<Feedback> FeedbackRaised;
+        /// <summary>Big banner text ("STAMPEDE!", "COMBO x4!"); the bool marks danger (red) vs. reward.</summary>
+        public event Action<string, bool> Announced;
 
         readonly Rng _rng;
         readonly List<Actor> _actors = new List<Actor>();
@@ -90,6 +118,10 @@ namespace HyraxDefender.Core
         float _nextEncounterTime;
         int _nextActorId = 1;
         bool _started;
+        float _lastTagTime = -10f;
+        float _nextPodTime;
+        int _stampedes;
+        bool _finalStretch;
 
         // Juice
         float _shake;
@@ -110,6 +142,7 @@ namespace HyraxDefender.Core
             Props = Scenery.Scatter(stage, Rail);
             Camera = CameraAt(0f);
             _nextEncounterTime = stage.FirstEncounterDelay;
+            _nextPodTime = _rng.Range(PodFirstMin, PodFirstMax);
         }
 
         /// <summary>
@@ -204,7 +237,11 @@ namespace HyraxDefender.Core
                 return new ShotOutcome(true, false, missPoint);
             }
             Vec3 hitPoint = origin + direction * bestDistance;
-            best.OnShot(hitPoint);
+            // How far off-centre: ray-to-centre distance over the shape's half width.
+            HitShape shape = best.Hit;
+            float halfWidth = shape.IsBox ? MathF.Min(shape.Size.X, shape.Size.Y) * 0.5f : shape.Radius;
+            float aim = Vec3.Cross(best.HitCenter - origin, direction).Length / MathF.Max(halfWidth, 0.01f);
+            best.OnShot(hitPoint, aim);
             if (best.Kind != ActorKind.Hyrax)
             {
                 HitStop(0.05f, 0.1f);
@@ -252,8 +289,52 @@ namespace HyraxDefender.Core
             _hitStopScale = timeScale;
         }
 
-        internal void Raise(FeedbackKind kind, Vec3 point, int points) =>
-            FeedbackRaised?.Invoke(new Feedback(kind, point, points, Score.Multiplier));
+        internal void Raise(FeedbackKind kind, Vec3 point, int points, string label = null) =>
+            FeedbackRaised?.Invoke(new Feedback(kind, point, points, Score.Multiplier, label));
+
+        internal void Announce(string text, bool danger) => Announced?.Invoke(text, danger);
+
+        /// <summary>
+        /// Scores a tagged threat with its skill bonuses (quick draw, bullseye, close call,
+        /// double), then the combo multiplier, and raises the feedback.
+        /// </summary>
+        internal int AwardTag(Actor actor, int basePoints, float aim, bool closeCall, Vec3 point, FeedbackKind kind)
+        {
+            int halves = 2; // base points in half-steps, so +50% bonuses stay whole numbers
+            var labels = new List<string>(4);
+            if (actor.TimeInPlay <= QuickDrawTime) { halves += 1; labels.Add("QUICK"); }
+            if (aim <= BullseyeAim) { halves += 1; labels.Add("BULLSEYE"); }
+            if (closeCall) { halves += 2; labels.Add("CLOSE CALL"); }
+            if (Elapsed - _lastTagTime <= DoubleTagWindow) { halves += 2; labels.Add("DOUBLE"); }
+            _lastTagTime = Elapsed;
+
+            int multiplierBefore = Score.Multiplier;
+            int points = Score.Tag(basePoints * halves / 2);
+            Raise(kind, point, points, labels.Count > 0 ? string.Join("  ", labels) : null);
+            if (labels.Count >= 2)
+                HitStop(0.08f, 0.05f);
+            if (Score.Multiplier > multiplierBefore && Score.Multiplier >= 3)
+                Announce($"COMBO x{Score.Multiplier}!", false);
+            return points;
+        }
+
+        internal void CollectPod(GoldenPod pod, Vec3 point)
+        {
+            Score.RefillAmmo();
+            if (Score.GainLife())
+            {
+                Score.Tag(0);
+                Raise(FeedbackKind.ExtraLife, point, 0);
+                Announce("EXTRA LIFE!", false);
+            }
+            else
+            {
+                int points = Score.Tag(SpeciesCatalog.PodPoints);
+                Raise(FeedbackKind.Bonus, point, points);
+            }
+            HitStop(0.1f, 0.05f);
+            AddShake(0.1f);
+        }
 
         Pose CameraAt(float time) =>
             CameraRig.FromRail(Rail.SampleRatio(Stage.DurationSec > 0f ? time / Stage.DurationSec : 1f));
@@ -269,10 +350,26 @@ namespace HyraxDefender.Core
             Camera = CameraAt(Elapsed);
             Score.Step(Elapsed);
 
-            if (Elapsed >= _nextEncounterTime && Elapsed < Stage.DurationSec - EndQuietTime)
+            bool canSpawn = Elapsed < Stage.DurationSec - EndQuietTime;
+            if (canSpawn && _stampedes < StampedeAt.Length && Progress >= StampedeAt[_stampedes])
+                Stampede(3 + _stampedes++);
+            if (!_finalStretch && Elapsed >= Stage.DurationSec - FinalStretchSeconds)
+            {
+                _finalStretch = true;
+                Announce("FINAL STRETCH!", false);
+            }
+            if (canSpawn && Elapsed >= _nextPodTime)
+            {
+                TossPod();
+                _nextPodTime += _rng.Range(PodIntervalMin, PodIntervalMax);
+            }
+
+            if (Elapsed >= _nextEncounterTime && canSpawn)
             {
                 SpawnEncounter(0f);
                 float doubleChance = Stage.DoubleChanceStart + (Stage.DoubleChanceEnd - Stage.DoubleChanceStart) * Progress;
+                if (_finalStretch)
+                    doubleChance += 0.25f;
                 if (_rng.NextFloat() < doubleChance)
                     SpawnEncounter(_rng.Range(0.3f, 0.7f));
                 float pace = 1f + (Stage.EndIntervalScale - 1f) * Progress;
@@ -310,14 +407,41 @@ namespace HyraxDefender.Core
             ActorSpawned?.Invoke(actor);
         }
 
-        void SpawnEncounter(float extraDelay)
+        /// <summary>Set piece: several hyraxes pop up across the view at once, each with a threat.</summary>
+        void Stampede(int count)
+        {
+            Announce("STAMPEDE!", true);
+            AddShake(0.2f);
+            for (int i = 0; i < count; i++)
+            {
+                float lateral = -SpawnLateralRange + 2f * SpawnLateralRange * (i + 0.5f) / count;
+                SpawnEncounter(i * 0.35f, lateral, forceThreat: true);
+            }
+            // A breather after the wave.
+            _nextEncounterTime = MathF.Max(_nextEncounterTime, Elapsed + 2.5f + count * 0.35f);
+        }
+
+        /// <summary>Bonus target arcing across the view from one side.</summary>
+        void TossPod()
         {
             Pose camera = Camera;
             Vec3 forward = camera.Forward.Flat.Normalized;
             Vec3 right = Vec3.Cross(Vec3.Up, forward);
+            float side = _rng.NextFloat() < 0.5f ? -1f : 1f;
+            Vec3 start = (camera.Position + forward * _rng.Range(13f, 17f) + right * side * _rng.Range(5f, 7f)).WithY(0.2f);
+            Vec3 velocity = right * -side * _rng.Range(3.5f, 4.5f) + forward * 2.5f + Vec3.Up * _rng.Range(7f, 8f);
+            Add(new GoldenPod(this, start, velocity));
+        }
+
+        void SpawnEncounter(float extraDelay, float? lateral = null, bool forceThreat = false)
+        {
+            Pose camera = Camera;
+            Vec3 forward = camera.Forward.Flat.Normalized;
+            Vec3 right = Vec3.Cross(Vec3.Up, forward);
+            float across = lateral ?? _rng.Range(-SpawnLateralRange, SpawnLateralRange);
             Vec3 spot = camera.Position
                 + forward * _rng.Range(SpawnDistanceMin, SpawnDistanceMax)
-                + right * _rng.Range(-SpawnLateralRange, SpawnLateralRange);
+                + right * across;
             spot = spot.WithY(0f);
 
             var hyrax = new Hyrax(this, spot, (camera.Position.WithY(0f) - spot).Normalized,
@@ -328,7 +452,11 @@ namespace HyraxDefender.Core
             // Roll everything now so the pattern only depends on the seed.
             int threat = _rng.Weighted(Stage.EagleWeight, Stage.LeopardWeight * 5f, Stage.SnakeWeight, Stage.RockWeight);
             if (threat < 0)
-                return;
+            {
+                if (!forceThreat)
+                    return;
+                threat = 1;
+            }
             Vec3 side = right * (_rng.NextFloat() < 0.5f ? 1f : -1f);
             bool willRush = _rng.NextFloat() < Stage.RushChance;
             float delay = _rng.Range(ThreatDelayMin, ThreatDelayMax) + extraDelay;

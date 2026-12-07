@@ -34,10 +34,44 @@ namespace HyraxDefender.Core.Tests
                 Console.WriteLine($"REPLAY {stage.Id}: {first}");
             }
 
+            ArcadeFeatures();
             EngineLinkHandshake();
 
             Console.WriteLine(_failures == 0 ? "\nAll core checks passed." : $"\n{_failures} check(s) FAILED.");
             return _failures == 0 ? 0 : 1;
+        }
+
+        /// <summary>The bot's Canyon run shows off every arcade feature at least once.</summary>
+        static void ArcadeFeatures()
+        {
+            var run = new Core.Run(Stages.Canyon);
+            var labels = new HashSet<string>();
+            var banners = new HashSet<string>();
+            int pods = 0, podRewards = 0;
+            run.FeedbackRaised += f =>
+            {
+                if (f.Label != null)
+                    foreach (string l in f.Label.Split("  "))
+                        labels.Add(l);
+                if (f.Kind == FeedbackKind.Bonus || f.Kind == FeedbackKind.ExtraLife)
+                    podRewards++;
+            };
+            run.Announced += (text, danger) => banners.Add(text.StartsWith("COMBO") ? "COMBO" : text);
+            run.ActorSpawned += a => { if (a.Species == Species.GoldenPod) pods++; };
+            run.Start();
+            while (run.Score.RunActive)
+                Replay.StepWithBot(run);
+            Console.WriteLine($"ARCADE labels={string.Join(",", labels)} banners={string.Join(",", banners)} pods={pods} rewards={podRewards} grade={run.Score.Results.Grade}");
+            Check("arcade: quick draw and bullseye happen", labels.Contains("QUICK") && labels.Contains("BULLSEYE"));
+            Check("arcade: two stampedes and the final stretch", banners.Contains("STAMPEDE!") && banners.Contains("FINAL STRETCH!"));
+            Check("arcade: golden pods appear and pay out", pods >= 3 && podRewards >= 1);
+            Check("arcade: results carry a grade", "SABCD".Contains(run.Score.Results.Grade));
+
+            var keeper = new Core.Run(Stages.Canyon).Score;
+            var r = new RunResults { Cleared = true, Spawned = 10, Saved = 10, Accuracy = 1f, LivesLeft = 3 };
+            Check("grade: perfect run is S", ScoreKeeper.GradeFor(r) == "S");
+            r.Cleared = false;
+            Check("grade: failed run is C at best", ScoreKeeper.GradeFor(r) == "C");
         }
 
         /// <summary>Godot active, Unity standby, in one process with native windows off: switch and back.</summary>

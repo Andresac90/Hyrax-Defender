@@ -29,9 +29,13 @@ namespace HyraxDefender
             bool exported = OS.HasFeature("template");
             NativeWindow.Enabled = exported;
             string[] args = OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()).ToArray();
-            for (int i = 0; i + 1 < args.Length; i++)
-                if (args[i] == "--stage")
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "--stage" && i + 1 < args.Length)
                     Session.AutoStartStage = Stages.ById(args[i + 1]);
+                if (args[i] == "--autoplay")
+                    Session.Autoplay = true;
+            }
             _link = EngineLink.Start(EngineSwitch.Godot, OS.GetExecutablePath(), args, canLaunch: exported);
             SetStandby(_link.CurrentRole == EngineLink.Role.Standby);
         }

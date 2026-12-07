@@ -10,6 +10,24 @@ of a run** (**Tab**, or the button in the bottom-left corner): the other engine 
 the same window in about a tenth of a second and carries on from the same moment, with
 the same score and the same animals in the same places, only drawn by a different renderer.
 
+## Scoring and arcade features
+
+Built around what makes light-gun rail shooters fun: constant pressure with
+choreographed peaks, skill that shows up in the score, and rewards worth aiming for.
+
+- **Combo multiplier:** every tag or save adds to the combo (x2 at 5, up to x8); a miss,
+  a spooked hyrax or a catch breaks it. Reaching x3 and above gets a banner.
+- **Skill bonuses** stack on a tag's base points, before the multiplier:
+  **QUICK** (tagged within 1.2 s of appearing, +50%), **BULLSEYE** (near the centre of
+  the target, +50%), **CLOSE CALL** (a lunge or rock stopped late, +100%) and
+  **DOUBLE** (two tags within 0.6 s, +100%).
+- **Set pieces:** a **STAMPEDE!** wave at a third and two thirds of each stage
+  (3, then 4 hyraxes at once, each with a threat), and a **FINAL STRETCH!** push in the
+  last 20 seconds.
+- **Golden acacia pods** arc across the view every 16-24 s: shoot one for **+1 life**
+  (or +500 x multiplier when lives are full) and an instant reload.
+- **Results** add a letter **RANK** (S/A/B/C/D) from saves, accuracy and lives left.
+
 ## Repository layout
 
 | Folder | What's in it |
@@ -42,8 +60,9 @@ effects in each engine's views.
 - The link talks through small files in `%APPDATA%\HyraxDefender` (Windows) or
   `~/Library/Application Support/HyraxDefender` (macOS), next to the shared high scores.
   `log_Godot.txt` / `log_Unity.txt` there record each switch, for debugging.
-- Testing shortcut: start a build with `--stage canyon` (or `scrubland`, `rocky_outcrop`)
-  to skip the menu.
+- Testing shortcuts: start a build with `--stage canyon` (or `scrubland`, `rocky_outcrop`)
+  to skip the menu, and add `--autoplay` to let the replay bot play (it never touches
+  the high scores).
 
 ## Controls
 

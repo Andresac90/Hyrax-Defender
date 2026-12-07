@@ -15,6 +15,8 @@ namespace HyraxDefender
         public static RunRecord PendingResume;
         /// <summary>From "--stage id" on the command line: skip the menu once (for testing).</summary>
         public static StageDef AutoStartStage;
+        /// <summary>From "--autoplay": the replay bot plays (attract mode, testing).</summary>
+        public static bool Autoplay;
 
         static HighScores _board;
         /// <summary>Shared with the Unity build, so both show the same best scores.</summary>

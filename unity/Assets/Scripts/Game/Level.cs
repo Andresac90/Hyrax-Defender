@@ -42,6 +42,7 @@ namespace HyraxDefender
         readonly Dictionary<Actor, Transform> _rockMarkers = new Dictionary<Actor, Transform>();
         Mesh _cylinderMesh;
         Material _markerMaterial;
+        Material _podMaterial;
 
         void Awake()
         {
@@ -61,7 +62,7 @@ namespace HyraxDefender
 
         void Start()
         {
-            var board = Session.Board;
+            var board = LinkDriver.Autoplay ? null : Session.Board; // the bot never touches the high scores
             if (Session.PendingResume != null)
             {
                 Run = Run.Resume(Session.PendingResume, board);
@@ -109,6 +110,8 @@ namespace HyraxDefender
             if (GameInput.SwitchEnginePressed)
                 SwitchEngine();
 
+            if (LinkDriver.Autoplay && ReplayBot.Decide(Run, out Vec3 target))
+                FireRay(Run.Camera.Position, target - Run.Camera.Position);
             Run.Update(Time.deltaTime);
             PlaceCamera();
             foreach (var view in _views.Values)
@@ -127,7 +130,12 @@ namespace HyraxDefender
         void Fire(Vector2 screenPosition)
         {
             Ray ray = viewCamera.ScreenPointToRay(screenPosition);
-            ShotOutcome shot = Run.Fire(ray.origin.ToCore(), ray.direction.ToCore());
+            FireRay(ray.origin.ToCore(), ray.direction.ToCore());
+        }
+
+        void FireRay(Vec3 origin, Vec3 direction)
+        {
+            ShotOutcome shot = Run.Fire(origin, direction);
             if (!shot.Fired)
             {
                 hud.DryFire();
@@ -144,7 +152,9 @@ namespace HyraxDefender
 
         void SpawnView(Actor actor)
         {
-            var view = Instantiate(_prefabs[actor.Species], actors);
+            var view = _prefabs.TryGetValue(actor.Species, out var prefab) && prefab != null
+                ? Instantiate(prefab, actors)
+                : CreatePodView();
             view.Bind(actor);
             _views[actor] = view;
             if (actor is Core.FallingRock)
@@ -157,6 +167,26 @@ namespace HyraxDefender
                 markerRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _rockMarkers[actor] = marker.transform;
             }
+        }
+
+        /// <summary>Golden acacia pod, built from primitives: a glowing gold capsule.</summary>
+        ActorView CreatePodView()
+        {
+            var root = new GameObject("GoldenPod");
+            root.transform.SetParent(actors, false);
+            var pod = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(pod.GetComponent<Collider>());
+            pod.transform.SetParent(root.transform, false);
+            pod.transform.localScale = new Vector3(0.55f, 0.55f, 1.1f);
+            var podRenderer = pod.GetComponent<MeshRenderer>();
+            podRenderer.sharedMaterial = _podMaterial ??= new Material(flashMaterial) { color = new Color(1f, 0.78f, 0.15f) };
+            podRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var glow = root.AddComponent<Light>();
+            glow.type = LightType.Point;
+            glow.color = new Color(1f, 0.8f, 0.3f);
+            glow.intensity = 3f;
+            glow.range = 4f;
+            return root.AddComponent<ActorView>();
         }
 
         void RemoveView(Actor actor)
@@ -193,8 +223,10 @@ namespace HyraxDefender
         void OnFeedback(Feedback feedback)
         {
             hud.ShowFeedback(feedback, viewCamera);
-            if (feedback.Kind == FeedbackKind.Tagged || feedback.Kind == FeedbackKind.RushStopped)
-                SpawnBurst(feedback.Point.ToUnity(), new Color(1f, 0.85f, 0.3f), 10);
+            if (feedback.Kind == FeedbackKind.Bonus || feedback.Kind == FeedbackKind.ExtraLife)
+                SpawnBurst(feedback.Point.ToUnity(), new Color(1f, 0.8f, 0.15f), 22);
+            else if (feedback.Kind == FeedbackKind.Tagged || feedback.Kind == FeedbackKind.RushStopped)
+                SpawnBurst(feedback.Point.ToUnity(), new Color(1f, 0.85f, 0.3f), feedback.HasBonus ? 18 : 10);
             else if (feedback.Kind == FeedbackKind.RockLanded)
                 SpawnBurst(feedback.Point.ToUnity(), new Color(0.6f, 0.55f, 0.5f), 8);
             else if (feedback.Kind == FeedbackKind.Saved)

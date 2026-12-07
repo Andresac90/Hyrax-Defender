@@ -59,7 +59,11 @@ namespace HyraxDefender.Core
         }
 
         protected abstract void Step(float dt);
-        internal abstract void OnShot(Vec3 hitPoint);
+        /// <param name="aim">How far off-centre the shot was: 0 dead centre, 1 at the edge of the hit shape.</param>
+        internal abstract void OnShot(Vec3 hitPoint, float aim);
+
+        /// <summary>Seconds since this actor entered play (quick-draw bonus).</summary>
+        internal float TimeInPlay => Age;
 
         /// <summary>Quick swell when hit, so the impact reads.</summary>
         protected void PunchScale(float amount = 0.45f) => _punch = amount;
@@ -228,7 +232,7 @@ namespace HyraxDefender.Core
             }, () => Removed = true);
         }
 
-        internal override void OnShot(Vec3 hitPoint)
+        internal override void OnShot(Vec3 hitPoint, float aim)
         {
             if (!Resolve())
                 return;
@@ -334,13 +338,14 @@ namespace HyraxDefender.Core
             }
         }
 
-        internal override void OnShot(Vec3 hitPoint)
+        internal override void OnShot(Vec3 hitPoint, float aim)
         {
             if (State == Mode.Fleeing)
                 return;
             bool rushing = State == Mode.Rushing;
-            int points = Run.Score.Tag(rushing ? Stats.RushPoints : Stats.Points);
-            Run.Raise(rushing ? FeedbackKind.RushStopped : FeedbackKind.Tagged, hitPoint, points);
+            Run.AwardTag(this, rushing ? Stats.RushPoints : Stats.Points, aim,
+                closeCall: rushing && RushProgress >= Run.CloseCallProgress, hitPoint,
+                rushing ? FeedbackKind.RushStopped : FeedbackKind.Tagged);
             PunchScale();
             Flee();
         }
@@ -473,12 +478,11 @@ namespace HyraxDefender.Core
                 Land();
         }
 
-        internal override void OnShot(Vec3 hitPoint)
+        internal override void OnShot(Vec3 hitPoint, float aim)
         {
             if (_done)
                 return;
-            int points = Run.Score.Tag(SpeciesCatalog.RockPoints);
-            Run.Raise(FeedbackKind.Tagged, hitPoint, points);
+            Run.AwardTag(this, SpeciesCatalog.RockPoints, aim, closeCall: FallProgress >= Run.CloseCallProgress, hitPoint, FeedbackKind.Tagged);
             PunchScale(0.6f);
             BreakApart(0.18f);
         }
@@ -498,6 +502,55 @@ namespace HyraxDefender.Core
             HitEnabled = false;
             _prey.Threatened = false;
             _breakTween = new Tween(duration, t => _baseScale = 1f + (0.01f - 1f) * t, () => Removed = true);
+        }
+    }
+
+    /// <summary>
+    /// Bonus target: a golden acacia pod tossed across the view. Shoot it for an extra
+    /// life (or, with full lives, bonus points), plus a free instant reload.
+    /// </summary>
+    public sealed class GoldenPod : Actor
+    {
+        const float Gravity = 6f;
+
+        public override ActorKind Kind => ActorKind.Bonus;
+        public override HitShape Hit => SpeciesCatalog.PodHit;
+
+        readonly Vec3 _start, _velocity;
+        bool _done;
+        Tween _popTween;
+
+        internal GoldenPod(Run run, Vec3 start, Vec3 velocity) : base(run, Species.GoldenPod, start)
+        {
+            _start = start;
+            _velocity = velocity;
+            Facing = velocity.Flat.LengthSquared > 0.0001f ? velocity.Flat.Normalized : Vec3.Forward;
+        }
+
+        protected override void Step(float dt)
+        {
+            if (_done)
+            {
+                _popTween?.Step(dt);
+                return;
+            }
+            Position = _start + _velocity * Age + Vec3.Up * (-0.5f * Gravity * Age * Age);
+            YawOffset += dt * 7f;
+            Pitch = MathF.Sin(Age * 6f) * 0.5f;
+            VisualOffsetY = 0f;
+            if (Age > 0.5f && Position.Y < -0.6f)
+                Removed = true;
+        }
+
+        internal override void OnShot(Vec3 hitPoint, float aim)
+        {
+            if (_done)
+                return;
+            _done = true;
+            HitEnabled = false;
+            Run.CollectPod(this, hitPoint);
+            PunchScale(0.9f);
+            _popTween = new Tween(0.22f, t => _baseScale = 1f + 0.8f * t - 1.79f * t * t, () => Removed = true);
         }
     }
 }

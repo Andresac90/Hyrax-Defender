@@ -24,6 +24,8 @@ namespace HyraxDefender
 
         /// <summary>From "--stage id" on the command line: skip the menu once (for testing).</summary>
         public static StageDef AutoStartStage;
+        /// <summary>From "--autoplay": the replay bot plays (attract mode, testing).</summary>
+        public static bool Autoplay;
 
         EngineLink _link;
         int _activeFrameRate;
@@ -44,9 +46,13 @@ namespace HyraxDefender
             bool player = !Application.isEditor;
             NativeWindow.Enabled = player;
             string[] args = Environment.GetCommandLineArgs();
-            for (int i = 0; i + 1 < args.Length; i++)
-                if (args[i] == "--stage")
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "--stage" && i + 1 < args.Length)
                     AutoStartStage = Stages.ById(args[i + 1]);
+                if (args[i] == "--autoplay")
+                    Autoplay = true;
+            }
             _link = EngineLink.Start(EngineSwitch.Unity, Application.dataPath, args, canLaunch: player);
             SetStandby(_link.CurrentRole == EngineLink.Role.Standby);
         }

@@ -2,10 +2,10 @@ using System.Collections.Generic;
 
 namespace HyraxDefender.Core
 {
-    public enum ActorKind { Hyrax, Predator, Rock }
+    public enum ActorKind { Hyrax, Predator, Rock, Bonus }
 
     /// <summary>Every kind of animal or object that can appear in a run. Views map each to a model.</summary>
-    public enum Species { Hyrax, FallingRock, Eagle, Snake, Leopard, Lion, Tiger, Elephant, Hippo }
+    public enum Species { Hyrax, FallingRock, Eagle, Snake, Leopard, Lion, Tiger, Elephant, Hippo, GoldenPod }
 
     /// <summary>Shot hit volume, relative to the actor's position. Boxes turn with the actor's facing.</summary>
     public readonly struct HitShape
@@ -46,6 +46,9 @@ namespace HyraxDefender.Core
         public static readonly HitShape RockHit = HitShape.Sphere(Vec3.Zero, 0.8f);
         public const float RockFallAcceleration = 4f;
         public const int RockPoints = 50;
+        /// <summary>Golden acacia pod: a generous target, it's a reward.</summary>
+        public static readonly HitShape PodHit = HitShape.Sphere(Vec3.Zero, 0.75f);
+        public const int PodPoints = 500;
 
         static PredatorStats FourLegged() => new PredatorStats
         {

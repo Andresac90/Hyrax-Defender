@@ -52,7 +52,7 @@ namespace HyraxDefender
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             };
 
-            var board = Session.Board;
+            var board = Session.Autoplay ? null : Session.Board; // the bot never touches the high scores
             if (Session.PendingResume != null)
             {
                 Run = Run.Resume(Session.PendingResume, board);
@@ -90,6 +90,8 @@ namespace HyraxDefender
         {
             if (LinkNode.Switching)
                 return; // hold this exact moment while Unity takes over
+            if (Session.Autoplay && ReplayBot.Decide(Run, out Vec3 target))
+                FireRay(Run.Camera.Position, target - Run.Camera.Position);
             Run.Update((float)delta);
             PlaceCamera();
             foreach (var view in _views.Values)
@@ -128,7 +130,12 @@ namespace HyraxDefender
         {
             Vector3 origin = _camera.ProjectRayOrigin(screenPosition);
             Vector3 direction = _camera.ProjectRayNormal(screenPosition);
-            ShotOutcome shot = Run.Fire(origin.ToCore(), direction.ToCore());
+            FireRay(origin.ToCore(), direction.ToCore());
+        }
+
+        void FireRay(Vec3 origin, Vec3 direction)
+        {
+            ShotOutcome shot = Run.Fire(origin, direction);
             if (!shot.Fired)
             {
                 _hud.DryFire();
@@ -145,7 +152,7 @@ namespace HyraxDefender
 
         void SpawnView(Actor actor)
         {
-            var view = _packed[actor.Species].Instantiate<ActorView>();
+            var view = _packed.TryGetValue(actor.Species, out var scene) ? scene.Instantiate<ActorView>() : CreatePodView();
             _actors.AddChild(view);
             view.Bind(actor);
             _views[actor] = view;
@@ -160,6 +167,31 @@ namespace HyraxDefender
                 _actors.AddChild(marker);
                 _rockMarkers[actor] = marker;
             }
+        }
+
+        /// <summary>Golden acacia pod, built from primitives: a glowing gold capsule.</summary>
+        static ActorView CreatePodView()
+        {
+            var root = new ActorView { Name = "GoldenPod" };
+            var gold = new Color(1f, 0.78f, 0.15f);
+            var pod = new MeshInstance3D
+            {
+                Mesh = new SphereMesh
+                {
+                    Radius = 0.5f,
+                    Height = 1f,
+                    Material = new StandardMaterial3D
+                    {
+                        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                        AlbedoColor = gold,
+                    },
+                },
+                Scale = new Vector3(0.55f, 0.55f, 1.1f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            root.AddChild(pod);
+            root.AddChild(new OmniLight3D { LightColor = new Color(1f, 0.8f, 0.3f), LightEnergy = 3f, OmniRange = 4f });
+            return root;
         }
 
         void RemoveView(Actor actor)
@@ -191,8 +223,10 @@ namespace HyraxDefender
         {
             _hud.ShowFeedback(feedback, _camera);
             Vector3 at = feedback.Point.ToGodot();
-            if (feedback.Kind == FeedbackKind.Tagged || feedback.Kind == FeedbackKind.RushStopped)
-                SpawnBurst(at, new Color(1f, 0.85f, 0.3f), 10);
+            if (feedback.Kind == FeedbackKind.Bonus || feedback.Kind == FeedbackKind.ExtraLife)
+                SpawnBurst(at, new Color(1f, 0.8f, 0.15f), 22);
+            else if (feedback.Kind == FeedbackKind.Tagged || feedback.Kind == FeedbackKind.RushStopped)
+                SpawnBurst(at, new Color(1f, 0.85f, 0.3f), feedback.HasBonus ? 18 : 10);
             else if (feedback.Kind == FeedbackKind.RockLanded)
                 SpawnBurst(at, new Color(0.6f, 0.55f, 0.5f), 8);
             else if (feedback.Kind == FeedbackKind.Saved)

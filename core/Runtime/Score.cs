@@ -20,6 +20,9 @@ namespace HyraxDefender.Core
         /// <summary>0-based place on the high-score board, or -1 if it didn't make it.</summary>
         public int Rank = -1;
         public int Best;
+        public int LivesLeft;
+        /// <summary>Letter grade: S, A, B, C or D.</summary>
+        public string Grade = "D";
     }
 
     /// <summary>Score, combo, lives, ammo and run statistics. Views listen to its events.</summary>
@@ -172,6 +175,40 @@ namespace HyraxDefender.Core
             LoseLife();
         }
 
+        /// <summary>Gives a life back. False (nothing changes) when lives are already full.</summary>
+        internal bool GainLife()
+        {
+            if (!RunActive || Lives >= MaxLives)
+                return false;
+            Lives++;
+            LivesChanged?.Invoke(Lives);
+            return true;
+        }
+
+        /// <summary>Instantly refills the flash-pellets (and cancels a reload in progress).</summary>
+        internal void RefillAmmo()
+        {
+            if (!RunActive)
+                return;
+            if (Reloading)
+            {
+                Reloading = false;
+                ReloadStateChanged?.Invoke(false);
+            }
+            Ammo = MaxAmmo;
+            AmmoChanged?.Invoke(Ammo, MaxAmmo);
+        }
+
+        /// <summary>Letter grade from saves, accuracy and lives left; a failed stage is C at best.</summary>
+        public static string GradeFor(RunResults r)
+        {
+            float saved = r.Spawned == 0 ? 0f : (float)r.Saved / r.Spawned;
+            float grade = 0.5f * saved + 0.3f * r.Accuracy + 0.2f * r.LivesLeft / MaxLives;
+            if (!r.Cleared)
+                grade = MathF.Min(grade, 0.45f);
+            return grade >= 0.85f ? "S" : grade >= 0.72f ? "A" : grade >= 0.58f ? "B" : grade >= 0.42f ? "C" : "D";
+        }
+
         internal void NotifyRush()
         {
             if (RunActive)
@@ -196,7 +233,9 @@ namespace HyraxDefender.Core
                 Saved = HyraxesSaved,
                 Spawned = HyraxesSpawned,
                 SaveBonus = HyraxesSaved * SaveBonusPer,
+                LivesLeft = Lives,
             };
+            results.Grade = GradeFor(results);
             results.FinalScore = results.Score + results.AccuracyBonus + results.ComboBonus + results.SaveBonus;
             if (_highScores != null && results.FinalScore > 0)
             {

@@ -35,6 +35,7 @@ namespace HyraxDefender.Core
             var lines = new List<string>
             {
                 r.StageName,
+                $"RANK  {r.Grade}",
                 "",
                 $"Score:  {r.Score}",
                 $"Accuracy:  {(int)MathF.Round(r.Accuracy * 100f, MidpointRounding.AwayFromZero)}%   (+{r.AccuracyBonus})",
