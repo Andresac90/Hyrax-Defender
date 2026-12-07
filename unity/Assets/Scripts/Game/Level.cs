@@ -1,251 +1,265 @@
 using System.Collections;
+using System.Collections.Generic;
+using HyraxDefender.Core;
 using UnityEngine;
+using Pose = HyraxDefender.Core.Pose;
 
 namespace HyraxDefender
 {
     /// <summary>
-    /// Runs a stage: carries the camera along the rail, spawns hyrax encounters and
-    /// resolves the player's shots.
+    /// Unity view of a run. The shared core (core/Runtime) plays the game; this class
+    /// draws it, plays sounds and effects, and passes mouse and keyboard input back.
     /// </summary>
     public class Level : MonoBehaviour
     {
-        /// <summary>Order must match the weights built in PickThreat().</summary>
-        enum Threat { Eagle, Leopard, Snake, Rock }
-
-        const float ShotRange = 200f;
-        const float MissFlashDistance = 25f;
-        /// <summary>No new encounters this close to the end of the track.</summary>
-        const float EndQuietTime = 6f;
-        const float PropSpacing = 6f;
-
-        [Tooltip("Used when this scene is played directly instead of from the main menu.")]
-        [SerializeField] StageData fallbackStage;
-
         [Header("Scene references")]
-        [SerializeField] RailPath rail;
-        [SerializeField] Transform railFollow;
         [SerializeField] Camera viewCamera;
         [SerializeField] Renderer ground;
         [SerializeField] Transform props;
         [SerializeField] Transform actors;
         [SerializeField] GameHUD hud;
         [SerializeField] AudioSource gunshotSound;
-        [SerializeField] LayerMask targetsMask;
 
-        [Header("Actor prefabs")]
+        [Header("Actor prefabs (matched to core species by name)")]
         [SerializeField] Hyrax hyraxPrefab;
         [SerializeField] FallingRock rockPrefab;
         [SerializeField] Predator eaglePrefab;
         [SerializeField] Predator snakePrefab;
-        [Tooltip("A \"leopard\" threat picks one of these at random.")]
         [SerializeField] Predator[] fourLeggedPrefabs;
 
         [Header("Scenery")]
         [SerializeField] Material groundMaterial;
         [SerializeField] Material propMaterial;
-        [Tooltip("Box, sphere and prism.")]
+        [Tooltip("Box, sphere and prism, in core PropShape order.")]
         [SerializeField] Mesh[] propMeshes;
         [SerializeField] Material flashMaterial;
         [SerializeField] Mesh flashMesh;
 
-        [Header("Encounter placement")]
-        [SerializeField] float spawnDistanceMin = 16f;
-        [SerializeField] float spawnDistanceMax = 24f;
-        [SerializeField] float spawnLateralRange = 6f;
-        [SerializeField] float threatDelayMin = 0.4f;
-        [SerializeField] float threatDelayMax = 1f;
-        [SerializeField] float rockDropHeight = 9f;
+        public Run Run { get; private set; }
 
-        StageData _stage;
-        System.Random _rng;
-        float _elapsed;
-        float _nextEncounterTime;
-
-        GameState State => GameState.Instance;
+        readonly Dictionary<Species, ActorView> _prefabs = new Dictionary<Species, ActorView>();
+        readonly Dictionary<Actor, ActorView> _views = new Dictionary<Actor, ActorView>();
+        readonly Dictionary<Actor, Transform> _rockMarkers = new Dictionary<Actor, Transform>();
+        Mesh _cylinderMesh;
+        Material _markerMaterial;
+        bool _leaving;
 
         void Awake()
         {
-            Shootable.Frozen = false;
-            State.RunEnded += OnRunEnded;
-        }
+            _prefabs[Species.Hyrax] = hyraxPrefab;
+            _prefabs[Species.FallingRock] = rockPrefab;
+            _prefabs[Species.Eagle] = eaglePrefab;
+            _prefabs[Species.Snake] = snakePrefab;
+            foreach (var prefab in fourLeggedPrefabs)
+                if (System.Enum.TryParse(prefab.name, out Species species))
+                    _prefabs[species] = prefab;
 
-        void OnDestroy()
-        {
-            if (GameState.Instance != null)
-                GameState.Instance.RunEnded -= OnRunEnded;
+            var cylinder = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            _cylinderMesh = cylinder.GetComponent<MeshFilter>().sharedMesh;
+            Destroy(cylinder);
+            _markerMaterial = new Material(flashMaterial) { color = new Color(1f, 0.25f, 0.15f) };
         }
 
         void Start()
         {
-            // Falls back to a default stage so the scene can be played directly.
-            _stage = State.Stage != null ? State.Stage : fallbackStage;
-            _rng = new System.Random();
+            var board = Session.Board;
+            if (Session.PendingResume != null)
+            {
+                Run = Run.Resume(Session.PendingResume, board);
+                Session.PendingResume = null;
+            }
+            else
+            {
+                Run = new Run(Session.SelectedStage ?? Stages.Canyon, board);
+            }
+            Session.SelectedStage = Run.Stage;
+
             ApplyStageLook();
-            ScatterProps();
-            PlaceCamera(0f);
-            _nextEncounterTime = _stage.firstEncounterDelay;
-            State.StartRun(_stage);
+            BuildProps();
+            Run.ActorSpawned += SpawnView;
+            Run.ActorRemoved += RemoveView;
+            Run.FeedbackRaised += OnFeedback;
+            hud.Bind(this);
+            foreach (var actor in Run.Actors)
+                SpawnView(actor);
+            Run.Start();
+            Run.Score.EmitAll();
+            PlaceCamera();
+        }
+
+        void OnDestroy()
+        {
+            if (Run == null)
+                return;
+            Run.ActorSpawned -= SpawnView;
+            Run.ActorRemoved -= RemoveView;
+            Run.FeedbackRaised -= OnFeedback;
         }
 
         void Update()
         {
-            if (!State.RunActive)
+            if (_leaving)
                 return;
-
-            HandleInput();
-
-            _elapsed += Time.deltaTime;
-            float ratio = Mathf.Clamp01(_elapsed / _stage.durationSec);
-            PlaceCamera(ratio);
-            hud.SetTrackProgress(ratio);
-
-            if (_elapsed >= _nextEncounterTime && _elapsed < _stage.durationSec - EndQuietTime)
+            if (Run.Score.RunActive && Time.timeScale > 0f && Time.frameCount != GameHUD.LastUnpauseFrame)
             {
-                SpawnEncounter();
-                _nextEncounterTime += RandRange(_stage.encounterIntervalMin, _stage.encounterIntervalMax);
+                if (GameInput.ShootPressed && !hud.PointerOverButton)
+                    Fire(GameInput.PointerPosition);
+                else if (GameInput.ReloadPressed)
+                    Run.Reload();
             }
+            if (GameInput.SwitchEnginePressed)
+                SwitchEngine();
 
-            if (ratio >= 1f)
-                State.EndRun(true);
+            Run.Update(Time.deltaTime);
+            PlaceCamera();
+            foreach (var view in _views.Values)
+                view.Sync();
+            UpdateRockMarkers();
+            hud.SetTrackProgress(Run.Progress);
         }
 
-        void HandleInput()
+        void PlaceCamera()
         {
-            // No shooting while paused, or on the click that pressed a pause-menu button.
-            if (Time.timeScale == 0f || Time.frameCount == GameHUD.LastUnpauseFrame)
-                return;
-            if (GameInput.ShootPressed)
-                Fire(GameInput.PointerPosition);
-            else if (GameInput.ReloadPressed)
-                State.StartReload();
-        }
-
-        void PlaceCamera(float ratio)
-        {
-            rail.SampleRatio(ratio, out Vector3 position, out Quaternion rotation);
-            railFollow.SetPositionAndRotation(position, rotation);
+            Pose pose = Run.RenderCamera;
+            viewCamera.transform.SetPositionAndRotation(pose.Position.ToUnity(), pose.Rotation());
+            viewCamera.fieldOfView = Run.RenderFieldOfView;
         }
 
         void Fire(Vector2 screenPosition)
         {
-            if (!State.TryFire())
-                return;
-
-            gunshotSound.Play();
-
             Ray ray = viewCamera.ScreenPointToRay(screenPosition);
-            // Make sure colliders that moved this frame are where the ray expects them.
-            Physics.SyncTransforms();
-            if (Physics.Raycast(ray, out RaycastHit hit, ShotRange, targetsMask, QueryTriggerInteraction.Collide) &&
-                hit.collider.GetComponentInParent<Shootable>() is Shootable target)
+            ShotOutcome shot = Run.Fire(ray.origin.ToCore(), ray.direction.ToCore());
+            if (!shot.Fired)
             {
-                target.OnShot(hit.point);
-                SpawnFlash(hit.point);
-            }
-            else
-            {
-                State.RegisterMiss();
-                SpawnFlash(ray.origin + ray.direction * MissFlashDistance);
-            }
-        }
-
-        void SpawnEncounter()
-        {
-            Vector3 forward = viewCamera.transform.forward;
-            forward.y = 0f;
-            forward.Normalize();
-            Vector3 right = Vector3.Cross(Vector3.up, forward);
-            Vector3 cameraPosition = viewCamera.transform.position;
-
-            Vector3 spot = cameraPosition
-                + forward * RandRange(spawnDistanceMin, spawnDistanceMax)
-                + right * RandRange(-spawnLateralRange, spawnLateralRange);
-            spot.y = 0f;
-
-            Hyrax hyrax = Instantiate(hyraxPrefab, spot, Quaternion.identity, actors);
-            hyrax.exposureTime = _stage.hyraxExposureTime;
-            hyrax.transform.LookAt(new Vector3(cameraPosition.x, 0f, cameraPosition.z), Vector3.up);
-
-            // Roll everything now so the encounter is decided the moment it spawns.
-            int threat = PickThreat();
-            if (threat < 0)
+                hud.DryFire();
                 return;
-            Vector3 side = right * (_rng.NextDouble() < 0.5 ? 1f : -1f);
-            bool willRush = _rng.NextDouble() < _stage.rushChance;
-            float delay = RandRange(threatDelayMin, threatDelayMax);
-            StartCoroutine(SpawnThreatAfter(delay, (Threat)threat, hyrax, side, willRush));
-        }
-
-        int PickThreat()
-        {
-            float[] weights =
-            {
-                _stage.eagleWeight,
-                _stage.leopardWeight * 5f,
-                _stage.snakeWeight,
-                _stage.rockWeight,
-            };
-            float total = 0f;
-            foreach (float weight in weights)
-                total += weight;
-            if (total <= 0f)
-                return -1;
-            double roll = _rng.NextDouble() * total;
-            for (int i = 0; i < weights.Length; i++)
-            {
-                roll -= weights[i];
-                if (roll < 0)
-                    return i;
             }
-            return weights.Length - 1;
+            gunshotSound.pitch = Random.Range(0.92f, 1.08f);
+            gunshotSound.Play();
+            SpawnFlash(shot.FlashPoint.ToUnity(), shot.Hit);
+            hud.ShotFired(shot.Hit);
         }
 
-        IEnumerator SpawnThreatAfter(float delay, Threat threat, Hyrax prey, Vector3 side, bool willRush)
+        /// <summary>Hands this exact run to the Godot build, which carries on from here.</summary>
+        public void SwitchEngine()
         {
-            yield return new WaitForSeconds(delay);
-            // The hyrax may already be gone when the timer fires.
-            if (!State.RunActive || prey == null || !prey.IsVulnerable())
-                yield break;
-            Vector3 origin = prey.transform.position;
-
-            if (threat == Threat.Rock)
+            if (_leaving)
+                return;
+            string error = EngineSwitch.SwitchTo(EngineSwitch.Godot, Application.dataPath,
+                Run.Score.RunActive ? Run.Record : null);
+            if (error != null)
             {
-                FallingRock rock = Instantiate(rockPrefab, origin + Vector3.up * rockDropHeight, Quaternion.identity, actors);
-                rock.Setup(prey);
-                yield break;
+                hud.Toast(error);
+                return;
             }
-
-            // A "leopard" threat picks one of the four-legged animals at random.
-            Predator prefab = threat switch
-            {
-                Threat.Eagle => eaglePrefab,
-                Threat.Snake => snakePrefab,
-                _ => fourLeggedPrefabs[_rng.Next(fourLeggedPrefabs.Length)],
-            };
-            Vector3 position = origin + side * prefab.spawnSideDistance + Vector3.up * prefab.spawnHeight;
-            Predator predator = Instantiate(prefab, position, Quaternion.identity, actors);
-            predator.Setup(prey, viewCamera, willRush);
+            _leaving = true;
+            hud.Toast("Switching to Godot...");
+            StartCoroutine(QuitSoon());
         }
 
-        void SpawnFlash(Vector3 at)
+        static IEnumerator QuitSoon()
+        {
+            yield return new WaitForSecondsRealtime(0.4f);
+            Application.Quit();
+        }
+
+        void SpawnView(Actor actor)
+        {
+            var view = Instantiate(_prefabs[actor.Species], actors);
+            view.Bind(actor);
+            _views[actor] = view;
+            if (actor is Core.FallingRock)
+            {
+                var marker = new GameObject("RockMarker");
+                marker.transform.SetParent(actors, false);
+                marker.AddComponent<MeshFilter>().sharedMesh = _cylinderMesh;
+                var markerRenderer = marker.AddComponent<MeshRenderer>();
+                markerRenderer.sharedMaterial = _markerMaterial;
+                markerRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _rockMarkers[actor] = marker.transform;
+            }
+        }
+
+        void RemoveView(Actor actor)
+        {
+            if (_views.TryGetValue(actor, out var view))
+            {
+                Destroy(view.gameObject);
+                _views.Remove(actor);
+            }
+            if (_rockMarkers.TryGetValue(actor, out var marker))
+            {
+                Destroy(marker.gameObject);
+                _rockMarkers.Remove(actor);
+            }
+        }
+
+        void UpdateRockMarkers()
+        {
+            foreach (var pair in _rockMarkers)
+            {
+                var rock = (Core.FallingRock)pair.Key;
+                bool show = rock.HitEnabled;
+                pair.Value.gameObject.SetActive(show);
+                if (!show)
+                    continue;
+                // A red ring that tightens as the rock comes down.
+                float radius = Mathf.Lerp(2.6f, 1.2f, rock.FallProgress);
+                float pulse = 1f + Mathf.Sin(Time.time * 18f) * 0.06f;
+                pair.Value.position = rock.TargetPoint.ToUnity() + Vector3.up * 0.03f;
+                pair.Value.localScale = new Vector3(radius * 2f * pulse, 0.01f, radius * 2f * pulse);
+            }
+        }
+
+        void OnFeedback(Feedback feedback)
+        {
+            hud.ShowFeedback(feedback, viewCamera);
+            if (feedback.Kind == FeedbackKind.Tagged || feedback.Kind == FeedbackKind.RushStopped)
+                SpawnBurst(feedback.Point.ToUnity(), new Color(1f, 0.85f, 0.3f), 10);
+            else if (feedback.Kind == FeedbackKind.RockLanded)
+                SpawnBurst(feedback.Point.ToUnity(), new Color(0.6f, 0.55f, 0.5f), 8);
+            else if (feedback.Kind == FeedbackKind.Saved)
+                SpawnBurst(feedback.Point.ToUnity(), new Color(0.5f, 1f, 0.5f), 6);
+        }
+
+        void ApplyStageLook()
+        {
+            ground.sharedMaterial = new Material(groundMaterial) { color = Run.Stage.GroundColor.ToUnity() };
+        }
+
+        void BuildProps()
+        {
+            var material = new Material(propMaterial) { color = Run.Stage.PropColor.ToUnity() };
+            foreach (var placement in Run.Props)
+            {
+                var prop = new GameObject("Prop");
+                prop.transform.SetParent(props, false);
+                prop.AddComponent<MeshFilter>().sharedMesh = propMeshes[(int)placement.Shape];
+                prop.AddComponent<MeshRenderer>().sharedMaterial = material;
+                prop.transform.localScale = placement.Scale.ToUnity();
+                prop.transform.localRotation = Quaternion.Euler(0f, placement.Yaw * Mathf.Rad2Deg, 0f);
+                prop.transform.localPosition = placement.Position.ToUnity();
+            }
+        }
+
+        void SpawnFlash(Vector3 at, bool hit)
         {
             var flash = new GameObject("Flash");
             flash.transform.SetParent(transform);
             flash.transform.position = at;
             var flashLight = flash.AddComponent<Light>();
             flashLight.type = LightType.Point;
-            flashLight.color = new Color(1f, 0.95f, 0.7f);
-            flashLight.intensity = 4f;
-            flashLight.range = 4f;
+            flashLight.color = hit ? new Color(1f, 0.95f, 0.7f) : new Color(0.8f, 0.85f, 1f);
+            flashLight.intensity = hit ? 8f : 3f;
+            flashLight.range = hit ? 6f : 4f;
 
             var orb = new GameObject("Orb");
             orb.transform.SetParent(flash.transform, false);
-            orb.transform.localScale = Vector3.one * 0.3f;
+            orb.transform.localScale = Vector3.one * (hit ? 0.45f : 0.25f);
             orb.AddComponent<MeshFilter>().sharedMesh = flashMesh;
             var orbRenderer = orb.AddComponent<MeshRenderer>();
             orbRenderer.sharedMaterial = flashMaterial;
             orbRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
             StartCoroutine(FadeFlash(flashLight, orb.transform));
         }
 
@@ -257,7 +271,7 @@ namespace HyraxDefender
             for (float elapsed = 0f; elapsed < duration;)
             {
                 yield return null;
-                elapsed += Time.deltaTime;
+                elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Min(elapsed / duration, 1f);
                 flashLight.intensity = Mathf.Lerp(startIntensity, 0f, t);
                 orb.localScale = Vector3.Lerp(startScale, startScale * 3f, t);
@@ -265,49 +279,37 @@ namespace HyraxDefender
             Destroy(flashLight.gameObject);
         }
 
-        void ApplyStageLook()
+        /// <summary>Little cubes flying out of an impact (no particle system needed).</summary>
+        void SpawnBurst(Vector3 at, Color color, int count)
         {
-            var material = new Material(groundMaterial) { color = _stage.groundColor };
-            ground.sharedMaterial = material;
-        }
-
-        /// <summary>Placeholder scenery: random rocks along both sides of the rail.</summary>
-        void ScatterProps()
-        {
-            var propRng = new System.Random(_stage.rngSeed + 7919);
-            var material = new Material(propMaterial) { color = _stage.propColor };
-
-            float length = rail.Length;
-            for (float offset = 0f; offset < length; offset += PropSpacing)
+            var material = new Material(flashMaterial) { color = color };
+            for (int i = 0; i < count; i++)
             {
-                rail.Sample(offset, out Vector3 framePosition, out Quaternion frameRotation);
-                Vector3 frameRight = frameRotation * Vector3.right;
-                foreach (float side in new[] { -1f, 1f })
-                {
-                    if (propRng.NextDouble() > _stage.propDensity)
-                        continue;
-                    var prop = new GameObject("Prop");
-                    prop.transform.SetParent(props, false);
-                    prop.AddComponent<MeshFilter>().sharedMesh = propMeshes[propRng.Next(propMeshes.Length)];
-                    prop.AddComponent<MeshRenderer>().sharedMaterial = material;
-                    float size = Range(propRng, 1.5f, 6f);
-                    prop.transform.localScale = new Vector3(
-                        size * Range(propRng, 0.7f, 1.4f),
-                        size * Range(propRng, 0.5f, 1.5f),
-                        size * Range(propRng, 0.7f, 1.4f));
-                    prop.transform.localRotation = Quaternion.Euler(0f, (float)propRng.NextDouble() * 360f, 0f);
-                    Vector3 propPosition = framePosition + frameRight * side * Range(propRng, 9f, 35f);
-                    propPosition.y = 0f;
-                    prop.transform.localPosition = propPosition;
-                }
+                var bit = new GameObject("Bit");
+                bit.transform.SetParent(transform);
+                bit.transform.position = at;
+                bit.transform.localScale = Vector3.one * Random.Range(0.08f, 0.16f);
+                bit.AddComponent<MeshFilter>().sharedMesh = propMeshes[0];
+                var bitRenderer = bit.AddComponent<MeshRenderer>();
+                bitRenderer.sharedMaterial = material;
+                bitRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                StartCoroutine(FlyBit(bit.transform, Random.onUnitSphere * Random.Range(3f, 6f) + Vector3.up * 3f));
             }
         }
 
-        void OnRunEnded(RunResults results) => Shootable.Frozen = true;
-
-        float RandRange(float min, float max) => Range(_rng, min, max);
-
-        static float Range(System.Random rng, float min, float max) =>
-            min + (float)rng.NextDouble() * (max - min);
+        static IEnumerator FlyBit(Transform bit, Vector3 velocity)
+        {
+            const float life = 0.5f;
+            Vector3 startScale = bit.localScale;
+            for (float age = 0f; age < life; age += Time.deltaTime)
+            {
+                velocity += Vector3.down * 14f * Time.deltaTime;
+                bit.position += velocity * Time.deltaTime;
+                bit.Rotate(400f * Time.deltaTime, 300f * Time.deltaTime, 0f);
+                bit.localScale = startScale * (1f - age / life);
+                yield return null;
+            }
+            Destroy(bit.gameObject);
+        }
     }
 }

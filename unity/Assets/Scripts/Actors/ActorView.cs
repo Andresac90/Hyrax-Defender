@@ -22,8 +22,9 @@ namespace HyraxDefender
 
         public virtual void Sync()
         {
-            transform.SetPositionAndRotation(Actor.Position.ToUnity(),
-                Quaternion.LookRotation(Actor.Facing.ToUnity(), Vector3.up));
+            Quaternion facing = Quaternion.LookRotation(Actor.Facing.ToUnity(), Vector3.up);
+            Quaternion pose = Quaternion.Euler(Actor.Pitch * Mathf.Rad2Deg, Actor.YawOffset * Mathf.Rad2Deg, 0f);
+            transform.SetPositionAndRotation(Actor.Position.ToUnity() + Vector3.up * Actor.VisualOffsetY, facing * pose);
             transform.localScale = Vector3.one * Actor.Scale;
         }
     }

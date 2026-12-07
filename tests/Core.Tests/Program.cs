@@ -22,6 +22,7 @@ namespace HyraxDefender.Core.Tests
             HitTests();
             HighScoreFile();
             FrameRateIndependence();
+            HandoffResume();
 
             Console.WriteLine();
             foreach (var stage in Stages.All)
@@ -60,7 +61,7 @@ namespace HyraxDefender.Core.Tests
             var run = new Run(Stages.Canyon);
             run.Start();
             var s = run.Score;
-            Check("starts with 3 lives and 6 pellets", s.Lives == 3 && s.Ammo == 6);
+            Check("starts with 3 lives and 8 pellets", s.Lives == 3 && s.Ammo == 8);
             for (int i = 0; i < 5; i++)
                 s.Tag(100);
             Check("5th tag reaches x2 and already scores double", s.Multiplier == 2 && s.Score == 600);
@@ -109,6 +110,30 @@ namespace HyraxDefender.Core.Tests
             File.Delete(path);
         }
 
+        static void HandoffResume()
+        {
+            // Play half a stage, hand the record over as text, rebuild it, and finish both
+            // copies with the same bot: they must end identically.
+            foreach (var stage in Stages.All)
+            {
+                var original = new Run(stage);
+                original.Start();
+                int half = (int)(stage.DurationSec * 30f);
+                while (original.StepCount < half && original.Score.RunActive)
+                    Replay.StepWithBot(original);
+                string text = original.Record.Serialize();
+                var resumed = Run.Resume(RunRecord.Parse(text), null);
+                bool sameAtHandoff = ReplayBot.Digest(resumed) == ReplayBot.Digest(original) &&
+                                     resumed.Actors.Count == original.Actors.Count;
+                while (original.Score.RunActive)
+                    Replay.StepWithBot(original);
+                while (resumed.Score.RunActive)
+                    Replay.StepWithBot(resumed);
+                Check($"{stage.Id}: run resumed from its record matches at handoff and at the end",
+                    sameAtHandoff && ReplayBot.Digest(resumed) == ReplayBot.Digest(original));
+            }
+        }
+
         static void FrameRateIndependence()
         {
             // The same 20 simulated seconds at 30, 60 and 144 fps must give the same state.
@@ -136,12 +161,15 @@ namespace HyraxDefender.Core.Tests
             var run = new Core.Run(stage);
             run.Start();
             while (run.Score.RunActive)
-            {
-                run.Step();
-                if (ReplayBot.Decide(run, out Vec3 target))
-                    run.Fire(run.Camera.Position, target - run.Camera.Position);
-            }
+                StepWithBot(run);
             return ReplayBot.Digest(run);
+        }
+
+        public static void StepWithBot(Core.Run run)
+        {
+            run.Step();
+            if (ReplayBot.Decide(run, out Vec3 target))
+                run.Fire(run.Camera.Position, target - run.Camera.Position);
         }
     }
 }

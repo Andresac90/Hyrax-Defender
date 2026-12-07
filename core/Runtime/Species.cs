@@ -31,7 +31,7 @@ namespace HyraxDefender.Core
         public int Points = 100;
         public int RushPoints = 200;
         public bool CanRush = true;
-        public float RushTimeLimit = 1.6f;
+        public float RushTimeLimit = 1.3f;
         public bool Flies;
         /// <summary>Height above the hyrax this predator strikes at.</summary>
         public float StrikeHeight = 0.3f;
@@ -49,7 +49,7 @@ namespace HyraxDefender.Core
 
         static PredatorStats FourLegged() => new PredatorStats
         {
-            Speed = 4.5f,
+            Speed = 6f,
             SpawnSideDistance = 11f,
             Hit = HitShape.Sphere(new Vec3(0f, 0.6f, 0f), 0.9f),
         };
@@ -58,7 +58,7 @@ namespace HyraxDefender.Core
         {
             [Species.Eagle] = new PredatorStats
             {
-                Speed = 5f,
+                Speed = 7f,
                 Points = 150,
                 CanRush = false,
                 Flies = true,
@@ -68,7 +68,7 @@ namespace HyraxDefender.Core
             },
             [Species.Snake] = new PredatorStats
             {
-                Speed = 2f,
+                Speed = 3f,
                 Points = 120,
                 StrikeHeight = 0.2f,
                 SpawnSideDistance = 5f,

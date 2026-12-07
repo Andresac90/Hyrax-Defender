@@ -26,8 +26,8 @@ namespace HyraxDefender.Core
     public sealed class ScoreKeeper
     {
         public const int MaxLives = 3;
-        public const int MaxAmmo = 6;
-        public const float ReloadTime = 0.8f;
+        public const int MaxAmmo = 8;
+        public const float ReloadTime = 0.6f;
         /// <summary>Every Nth hyrax lost to a predator or rock costs a life.</summary>
         public const int CapturesPerLife = 3;
         public const int ComboPerMultiplier = 5;
@@ -120,13 +120,14 @@ namespace HyraxDefender.Core
                 BreakCombo();
         }
 
-        internal void Tag(int points)
+        /// <summary>A threat was tagged. Returns the points awarded.</summary>
+        internal int Tag(int points)
         {
             if (!RunActive)
-                return;
+                return 0;
             ShotsHit++;
             AddCombo();
-            AddScore(points * Multiplier);
+            return AddScore(points * Multiplier);
         }
 
         internal void HyraxSpawned()
@@ -135,21 +136,21 @@ namespace HyraxDefender.Core
                 HyraxesSpawned++;
         }
 
-        internal void HyraxSaved()
+        internal int HyraxSaved()
         {
             if (!RunActive)
-                return;
+                return 0;
             HyraxesSaved++;
             AddCombo();
-            AddScore(SavePoints * Multiplier);
+            return AddScore(SavePoints * Multiplier);
         }
 
-        internal void HyraxSpooked()
+        internal int HyraxSpooked()
         {
             if (!RunActive)
-                return;
+                return 0;
             BreakCombo();
-            AddScore(-SpookPenalty);
+            return AddScore(-SpookPenalty);
         }
 
         internal void HyraxCaptured()
@@ -206,10 +207,22 @@ namespace HyraxDefender.Core
             RunEnded?.Invoke(results);
         }
 
-        void AddScore(int amount)
+        int AddScore(int amount)
         {
+            int before = Score;
             Score = Math.Max(Score + amount, 0);
             ScoreChanged?.Invoke(Score);
+            return Score - before;
+        }
+
+        /// <summary>Sends every current value again, for a view that subscribes mid-run.</summary>
+        public void EmitAll()
+        {
+            ScoreChanged?.Invoke(Score);
+            ComboChanged?.Invoke(Combo, Multiplier);
+            LivesChanged?.Invoke(Lives);
+            AmmoChanged?.Invoke(Ammo, MaxAmmo);
+            ReloadStateChanged?.Invoke(Reloading);
         }
 
         void AddCombo()

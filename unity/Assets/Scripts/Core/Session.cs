@@ -1,6 +1,6 @@
-using System.IO;
 using HyraxDefender.Core;
 using UnityEngine;
+using Pose = HyraxDefender.Core.Pose;
 
 namespace HyraxDefender
 {
@@ -10,16 +10,20 @@ namespace HyraxDefender
         /// <summary>Stage picked in the main menu; null when Level is played directly.</summary>
         public static StageDef SelectedStage;
 
+        /// <summary>A run handed over by the Godot build, to continue when Level loads.</summary>
+        public static RunRecord PendingResume;
+
         static HighScores _board;
 
-        public static HighScores Board =>
-            _board ??= new HighScores(Path.Combine(Application.persistentDataPath, HighScores.FileName));
+        /// <summary>Shared with the Godot build, so both show the same best scores.</summary>
+        public static HighScores Board => _board ??= new HighScores(EngineSwitch.HighScoresPath);
 
         // Enter Play Mode Options skip domain reload, so statics are reset by hand.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             SelectedStage = null;
+            PendingResume = null;
             _board = null;
         }
     }
