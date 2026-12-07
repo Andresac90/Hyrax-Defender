@@ -1,19 +1,24 @@
-# Godot 4+ cache and imported files (regenerated on open)
+# ---- Godot (godot/) ----
+# Cache and imported files (regenerated on open)
 .godot/
-/android/
-
+/godot/android/
 # Export output and credentials
-/build/
-/export/
+/godot/build/
+/godot/export/
 export_credentials.cfg
 *.translation
-
-# Mono / C# (if ever enabled)
 .mono/
 data_*/
 mono_crash.*.json
 
-# OS / editor junk
+# ---- .NET build output (core/, tests/, godot/) ----
+bin/
+obj/
+
+# ---- Unity ----
+# unity/.gitignore covers Library/, Temp/, Builds/ and the rest.
+
+# ---- OS / editor junk ----
 .DS_Store
 Thumbs.db
 desktop.ini
