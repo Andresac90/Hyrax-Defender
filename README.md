@@ -1,61 +1,69 @@
 # Hyrax Defender
 
-**Studio Awawas** — Mario Andres Acevedo Pico, Hassan Sharif Abbud Gonzalez, Xiaowei Xue, Minhwi Oh, Eisuke Kijima
+Arcade rail shooter by **Studio Awawas**: the camera rides a rail through a zoo
+habitat, and you protect the rock hyraxes by tagging predators and falling rocks
+with flash-pellets. Never shoot the hyraxes.
 
-A fast-paced, single-player 3D arcade rail shooter. You are a wildlife guardian: the camera sweeps through
-rocky terrain while rock hyraxes pop out to forage, and you fire non-lethal flash-pellets to scare off
-plunging eagles, stalking leopards, venomous snakes and falling rocks before they reach the colony.
+The same game runs in **two engines, Godot and Unity**, on **one shared C# game core**.
+You can switch engines in the middle of a run (**Tab**, or the button in the bottom-left
+corner): the other engine's build opens and carries on from the same moment, with the
+same score, the same animals in the same places, only drawn by a different renderer.
 
-## Getting started
+## Repository layout
 
-1. Install **Godot 4.7+** (standard build, not .NET): https://godotengine.org/download
-2. Clone the repo, open Godot, **Import** → select `project.godot`.
-3. Press **F5** to play from the main menu, or open `scenes/game/level.tscn` and press **F6** to jump straight into a stage.
+| Folder | What's in it |
+|---|---|
+| `core/Runtime` | The game itself, plain C# with no engine code: rules, timers, rail, stages, encounters, hyrax/predator/rock behaviour and animation, shot hit tests, scoring, high scores, HUD text, engine handoff. |
+| `godot/` | Godot 4.7 **.NET** project: scenes, models and thin C# views (`scripts/`) that draw the core and pass input back. |
+| `unity/` | Unity 6000.6.0f1 project: scenes, prefabs and thin C# views (`Assets/Scripts`). The core comes in as the local package `com.awawas.hyraxdefender.core`. |
+| `tests/Core.Tests` | .NET checks for the core, plus a replay digest per stage. |
+
+Change gameplay **only in `core/`**: both engines pick it up. Change looks, sounds and
+effects in each engine's views.
+
+## How the shared core works
+
+- The core runs in fixed 1/60 s steps with its own random generator (PCG32), so a stage
+  plays out identically in any engine at any frame rate.
+- Views call `Run.Update(deltaTime)` each frame, forward `Run.Fire(ray)` and
+  `Run.Reload()`, and copy `Run.RenderCamera`, each actor's position/facing/animation
+  values and `Run.Props` onto their scene. Events (`ScoreKeeper`, `FeedbackRaised`,
+  `ActorSpawned`/`ActorRemoved`) drive the HUD, popups and models.
+- Core space is Unity's axes (x right, y up, z forward). The Godot view flips z.
+- **Engine switch:** every input is recorded with the step it happened on
+  (`Run.Record`). Switching writes that record to a handoff file and launches the other
+  build, which rebuilds the run by replaying it (`Run.Resume`) and continues live.
+  High scores and handoffs live in `%APPDATA%\HyraxDefender` (Windows) or
+  `~/Library/Application Support/HyraxDefender` (macOS), shared by both builds.
 
 ## Controls
 
 | Action | Input |
-| --- | --- |
-| Shoot flash-pellet | Left mouse |
-| Reload | Right mouse / Space / R |
+|---|---|
+| Shoot flash-pellet | Left click |
+| Reload | Right click / Space / R |
 | Pause | Esc |
+| Switch engine (Godot ↔ Unity) | Tab, or the bottom-left button |
 
-## Core rules (from the High Concept Document)
+## Open and run
 
-- **On-rails:** the camera follows `Rail` (a `Path3D`) automatically; the player only aims, shoots and reloads.
-- **Instant aiming:** shots are raycasts from the mouse, with no ballistics.
-- **Combo scoring:** each tagged threat or saved hyrax builds the combo. Every 5 combo adds +1 to the multiplier (max x8).
-  Missing a shot, shooting a hyrax or losing a hyrax resets it.
-- **Reaction hazards:** leopards and snakes sometimes rush the screen (`LOOK OUT!`). Tag them within the time limit or lose a life.
-- **Lives:** 3. You lose one when a rusher reaches you and one for every 3 hyraxes captured.
-- **End of run:** reach the end of the track or lose all lives. The final score adds bonuses for accuracy, best combo and hyraxes saved, and is saved to a local high-score board.
+- **Core tests:** `dotnet run --project tests/Core.Tests` (.NET 10 SDK).
+- **Godot:** install **Godot 4.7.2 .NET** (the .NET build, not the standard one) and the
+  .NET 8+ SDK, then open `godot/project.godot`.
+- **Unity:** Unity Hub → Add → `unity/` folder, with Unity 6000.6.0f1. Open
+  `Assets/Scenes/MainMenu.unity` and press Play.
 
-## Project layout
+## Builds
+
+The engine switch needs both builds side by side:
 
 ```
-data/stages/        StageData .tres files (one per stage: seed, pacing, threat weights, colors)
-scenes/menus/       Main menu
-scenes/game/        level.tscn: rail, camera, environment, spawner
-scenes/actors/      hyrax, eagle, leopard, snake, falling_rock
-scenes/ui/          HUD (score, combo, lives, ammo, pause, results)
-scripts/autoload/   GameState (score/combo/lives/ammo), HighScores (user://highscores.cfg)
-scripts/            Scripts mirroring the scenes folders
-assets/             Models, textures, audio, fonts (placeholders are primitive meshes for now)
+HyraxDefender/
+  Godot/   HyraxDefender.exe + data_HyraxDefender_windows_x86_64/   (macOS: HyraxDefender.app)
+  Unity/   HyraxDefender.exe + HyraxDefender_Data/ + ...             (macOS: HyraxDefender.app)
 ```
 
-### Adding a stage
+- Godot: Project → Export (presets *Windows Desktop* and *macOS*).
+- Unity: **Tools → Hyrax Defender → Build Windows + macOS** (writes to `unity/Builds/`).
 
-Duplicate a file in `data/stages/`, change `id`, `display_name`, `rng_seed` and tuning, then add it to
-`STAGES` in `scripts/autoload/game_state.gd`. The same seed always gives the same spawn pattern, so players can learn it.
-
-### Adding a predator
-
-Duplicate `scenes/actors/leopard.tscn`, swap the meshes, and tune the exported `Predator` values (speed, points,
-`can_rush`, spawn offset). Then register it in `PREDATOR_SCENES` and `_pick_threat()` in `scripts/game/level.gd`.
-
-## Git notes
-
-- Commit the `.uid` files Godot generates next to scripts and scenes. Don't commit `.godot/` (it's ignored).
-- Line endings are normalized to LF by `.gitattributes`.
-
-> Note: the High Concept Document lists *Unity 6 + URP* as the engine. This project uses **Godot 4**, so update the document to match.
+Start either one; each can hand the run to the other.

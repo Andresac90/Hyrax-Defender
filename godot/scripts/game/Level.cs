@@ -99,17 +99,19 @@ namespace HyraxDefender
             _hud.SetTrackProgress(Run.Progress);
         }
 
-        public override void _UnhandledInput(InputEvent e)
+        // Tab is caught here, before the GUI, which would otherwise use it to move focus.
+        public override void _Input(InputEvent e)
         {
-            if (_leaving)
-                return;
             if (e is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.Tab)
             {
-                SwitchEngine();
                 GetViewport().SetInputAsHandled();
-                return;
+                SwitchEngine();
             }
-            if (!Run.Score.RunActive)
+        }
+
+        public override void _UnhandledInput(InputEvent e)
+        {
+            if (_leaving || !Run.Score.RunActive)
                 return;
             if (e.IsActionPressed("shoot"))
                 Fire(GetViewport().GetMousePosition());

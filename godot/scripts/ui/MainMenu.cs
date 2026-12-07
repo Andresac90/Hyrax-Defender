@@ -53,10 +53,14 @@ namespace HyraxDefender
             UiKit.Pin(_toast, new Vector2(1f, 1f), new Vector2(-24f, -90f), new Vector2(700f, 40f));
         }
 
-        public override void _UnhandledInput(InputEvent e)
+        // _Input, not _UnhandledInput: the focused stage button would take Tab for focus moves.
+        public override void _Input(InputEvent e)
         {
             if (e is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.Tab)
+            {
+                GetViewport().SetInputAsHandled();
                 SwitchEngine();
+            }
         }
 
         void SwitchEngine()
