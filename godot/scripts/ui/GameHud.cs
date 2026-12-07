@@ -80,8 +80,13 @@ namespace HyraxDefender
             _score.RunEnded += OnRunEnded;
         }
 
+        public override void _EnterTree() => LinkNode.Message += ShowMessage;
+
+        void ShowMessage(string message) => Toast(message);
+
         public override void _ExitTree()
         {
+            LinkNode.Message -= ShowMessage;
             if (_score == null)
                 return;
             _score.ScoreChanged -= OnScoreChanged;

@@ -10,16 +10,12 @@ namespace HyraxDefender
 
         public override void _Ready()
         {
-            // Arriving from the Unity build: carry on with its run (or stay on the menu).
-            if (!Session.CheckedHandoff)
+            if (Session.AutoStartStage != null)
             {
-                Session.CheckedHandoff = true;
-                if (EngineSwitch.TakeHandoff(out RunRecord run) == EngineSwitch.HandoffKind.Run)
-                {
-                    Session.PendingResume = run;
-                    CallDeferred(MethodName.GoToLevel);
-                    return;
-                }
+                Session.SelectedStage = Session.AutoStartStage;
+                Session.AutoStartStage = null;
+                CallDeferred(MethodName.GoToLevel);
+                return;
             }
 
             Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -63,17 +59,13 @@ namespace HyraxDefender
             }
         }
 
-        void SwitchEngine()
-        {
-            string error = Session.SwitchToUnity(null);
-            if (error != null)
-            {
-                _toast.Text = error;
-                return;
-            }
-            _toast.Text = "Switching to Unity...";
-            GetTree().CreateTimer(0.4).Timeout += () => GetTree().Quit();
-        }
+        void SwitchEngine() => Session.SwitchToUnity(null);
+
+        void ShowMessage(string message) { if (_toast != null) _toast.Text = message; }
+
+        public override void _EnterTree() => LinkNode.Message += ShowMessage;
+
+        public override void _ExitTree() => LinkNode.Message -= ShowMessage;
 
         void GoToLevel() => GetTree().ChangeSceneToFile(Session.LevelScene);
     }

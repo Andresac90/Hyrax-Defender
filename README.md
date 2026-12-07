@@ -5,9 +5,10 @@ habitat, and you protect the rock hyraxes by tagging predators and falling rocks
 with flash-pellets. Never shoot the hyraxes.
 
 The same game runs in **two engines, Godot and Unity**, on **one shared C# game core**.
-You can switch engines in the middle of a run (**Tab**, or the button in the bottom-left
-corner): the other engine's build opens and carries on from the same moment, with the
-same score, the same animals in the same places, only drawn by a different renderer.
+Like a remaster's "classic graphics" button, you can switch engines **live, in the middle
+of a run** (**Tab**, or the button in the bottom-left corner): the other engine takes over
+the same window in about a tenth of a second and carries on from the same moment, with
+the same score and the same animals in the same places, only drawn by a different renderer.
 
 ## Repository layout
 
@@ -30,11 +31,19 @@ effects in each engine's views.
   values and `Run.Props` onto their scene. Events (`ScoreKeeper`, `FeedbackRaised`,
   `ActorSpawned`/`ActorRemoved`) drive the HUD, popups and models.
 - Core space is Unity's axes (x right, y up, z forward). The Godot view flips z.
-- **Engine switch:** every input is recorded with the step it happened on
-  (`Run.Record`). Switching writes that record to a handoff file and launches the other
-  build, which rebuilds the run by replaying it (`Run.Resume`) and continues live.
-  High scores and handoffs live in `%APPDATA%\HyraxDefender` (Windows) or
-  `~/Library/Application Support/HyraxDefender` (macOS), shared by both builds.
+- **Live engine switch** (`core/Runtime/EngineLink.cs`): both builds run at once. The one
+  on screen is *active*; the other starts hidden in *standby* (throttled to 15 fps and
+  muted). On Tab the active build freezes and writes its run record (every input with
+  the step it happened on) for the standby, which replays it to the same moment in a few
+  milliseconds (`Run.Resume`), takes the same window size and position, and answers; the
+  active build then brings it to the front, hides itself and becomes the standby. A
+  standby quits by itself when the active build closes. `NativeWindow.cs` does the
+  window part (user32 on Windows, AppKit on macOS).
+- The link talks through small files in `%APPDATA%\HyraxDefender` (Windows) or
+  `~/Library/Application Support/HyraxDefender` (macOS), next to the shared high scores.
+  `log_Godot.txt` / `log_Unity.txt` there record each switch, for debugging.
+- Testing shortcut: start a build with `--stage canyon` (or `scrubland`, `rocky_outcrop`)
+  to skip the menu.
 
 ## Controls
 
@@ -63,7 +72,9 @@ HyraxDefender/
   Unity/   HyraxDefender.exe + HyraxDefender_Data/ + ...             (macOS: HyraxDefender.app)
 ```
 
-- Godot: Project → Export (presets *Windows Desktop* and *macOS*).
+- Godot: Project → Export (presets *Windows Desktop* and *macOS*). On macOS, re-sign the
+  exported app afterwards (`codesign --force --deep --sign - HyraxDefender.app`), or it
+  won't launch.
 - Unity: **Tools → Hyrax Defender → Build Windows + macOS** (writes to `unity/Builds/`).
 
-Start either one; each can hand the run to the other.
+Start either one: it opens the other hidden in the background, and Tab swaps between them.

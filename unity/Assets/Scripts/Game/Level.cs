@@ -42,7 +42,6 @@ namespace HyraxDefender
         readonly Dictionary<Actor, Transform> _rockMarkers = new Dictionary<Actor, Transform>();
         Mesh _cylinderMesh;
         Material _markerMaterial;
-        bool _leaving;
 
         void Awake()
         {
@@ -98,8 +97,8 @@ namespace HyraxDefender
 
         void Update()
         {
-            if (_leaving)
-                return;
+            if (LinkDriver.Switching)
+                return; // hold this exact moment while Godot takes over
             if (Run.Score.RunActive && Time.timeScale > 0f && Time.frameCount != GameHUD.LastUnpauseFrame)
             {
                 if (GameInput.ShootPressed && !hud.PointerOverButton)
@@ -140,28 +139,8 @@ namespace HyraxDefender
             hud.ShotFired(shot.Hit);
         }
 
-        /// <summary>Hands this exact run to the Godot build, which carries on from here.</summary>
-        public void SwitchEngine()
-        {
-            if (_leaving)
-                return;
-            string error = EngineSwitch.SwitchTo(EngineSwitch.Godot, Application.dataPath,
-                Run.Score.RunActive ? Run.Record : null);
-            if (error != null)
-            {
-                hud.Toast(error);
-                return;
-            }
-            _leaving = true;
-            hud.Toast("Switching to Godot...");
-            StartCoroutine(QuitSoon());
-        }
-
-        static IEnumerator QuitSoon()
-        {
-            yield return new WaitForSecondsRealtime(0.4f);
-            Application.Quit();
-        }
+        /// <summary>Hands this exact run to the Godot build, which carries on from this moment.</summary>
+        public void SwitchEngine() => LinkDriver.Instance?.RequestSwitch(Run.Score.RunActive ? Run.Record : null);
 
         void SpawnView(Actor actor)
         {

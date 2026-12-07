@@ -18,21 +18,16 @@ namespace HyraxDefender
         [SerializeField] Text descriptionLabel;
         [SerializeField] Button quitButton;
 
-        static bool _checkedHandoff;
         Text _toast;
 
         void Start()
         {
-            // Arriving from the Godot build: carry on with its run (or stay on the menu).
-            if (!_checkedHandoff)
+            if (LinkDriver.AutoStartStage != null)
             {
-                _checkedHandoff = true;
-                if (EngineSwitch.TakeHandoff(out RunRecord run) == EngineSwitch.HandoffKind.Run)
-                {
-                    Session.PendingResume = run;
-                    SceneManager.LoadScene(LevelScene);
-                    return;
-                }
+                StageDef stage = LinkDriver.AutoStartStage;
+                LinkDriver.AutoStartStage = null;
+                StartStage(stage);
+                return;
             }
 
             Time.timeScale = 1f;
@@ -68,20 +63,20 @@ namespace HyraxDefender
 
         void Update()
         {
-            if (GameInput.SwitchEnginePressed)
+            if (GameInput.SwitchEnginePressed && !LinkDriver.Switching)
                 SwitchEngine();
         }
 
-        void SwitchEngine()
+        void SwitchEngine() => LinkDriver.Instance?.RequestSwitch(null);
+
+        void OnEnable() => LinkDriver.Message += ShowMessage;
+
+        void OnDisable() => LinkDriver.Message -= ShowMessage;
+
+        void ShowMessage(string message)
         {
-            string error = EngineSwitch.SwitchTo(EngineSwitch.Godot, Application.dataPath, null);
-            if (error != null)
-            {
-                _toast.text = error;
-                return;
-            }
-            _toast.text = "Switching to Godot...";
-            Invoke(nameof(Quit), 0.4f);
+            if (_toast != null)
+                _toast.text = message;
         }
 
         void StartStage(StageDef stage)

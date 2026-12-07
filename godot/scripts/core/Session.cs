@@ -13,15 +13,15 @@ namespace HyraxDefender
         public static StageDef SelectedStage;
         /// <summary>A run handed over by the Unity build, to continue when Level loads.</summary>
         public static RunRecord PendingResume;
-        public static bool CheckedHandoff;
+        /// <summary>From "--stage id" on the command line: skip the menu once (for testing).</summary>
+        public static StageDef AutoStartStage;
 
         static HighScores _board;
         /// <summary>Shared with the Unity build, so both show the same best scores.</summary>
         public static HighScores Board => _board ??= new HighScores(EngineSwitch.HighScoresPath);
 
-        /// <summary>Starts the Unity build with this run (or the menu). Returns an error message, or null.</summary>
-        public static string SwitchToUnity(RunRecord run) =>
-            EngineSwitch.SwitchTo(EngineSwitch.Unity, OS.GetExecutablePath(), run);
+        /// <summary>Hands the screen to the Unity build with this run (or the menu).</summary>
+        public static void SwitchToUnity(RunRecord run) => LinkNode.Instance?.RequestSwitch(run);
     }
 
     /// <summary>Core space is x right, y up, z forward; Godot looks down -z, so z flips.</summary>

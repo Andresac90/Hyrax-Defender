@@ -34,7 +34,6 @@ namespace HyraxDefender
         GameHud _hud;
         AudioStreamPlayer _gunshot;
         StandardMaterial3D _markerMaterial;
-        bool _leaving;
 
         public override void _Ready()
         {
@@ -89,8 +88,8 @@ namespace HyraxDefender
 
         public override void _Process(double delta)
         {
-            if (_leaving)
-                return;
+            if (LinkNode.Switching)
+                return; // hold this exact moment while Unity takes over
             Run.Update((float)delta);
             PlaceCamera();
             foreach (var view in _views.Values)
@@ -111,7 +110,7 @@ namespace HyraxDefender
 
         public override void _UnhandledInput(InputEvent e)
         {
-            if (_leaving || !Run.Score.RunActive)
+            if (LinkNode.Switching || !Run.Score.RunActive)
                 return;
             if (e.IsActionPressed("shoot"))
                 Fire(GetViewport().GetMousePosition());
@@ -141,21 +140,8 @@ namespace HyraxDefender
             _hud.ShotFired(shot.Hit);
         }
 
-        /// <summary>Hands this exact run to the Unity build, which carries on from here.</summary>
-        public void SwitchEngine()
-        {
-            if (_leaving)
-                return;
-            string error = Session.SwitchToUnity(Run.Score.RunActive ? Run.Record : null);
-            if (error != null)
-            {
-                _hud.Toast(error);
-                return;
-            }
-            _leaving = true;
-            _hud.Toast("Switching to Unity...");
-            GetTree().CreateTimer(0.4, true, false, true).Timeout += () => GetTree().Quit();
-        }
+        /// <summary>Hands this exact run to the Unity build, which carries on from this moment.</summary>
+        public void SwitchEngine() => Session.SwitchToUnity(Run.Score.RunActive ? Run.Record : null);
 
         void SpawnView(Actor actor)
         {
