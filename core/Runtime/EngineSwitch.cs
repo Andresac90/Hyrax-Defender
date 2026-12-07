@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -97,19 +96,16 @@ namespace HyraxDefender.Core
     }
 
     /// <summary>
-    /// Moves the player between the Godot and Unity builds. Both builds ship side by side:
+    /// Where the Godot and Unity builds meet. Both ship side by side:
     ///   HyraxDefender/Godot/...   and   HyraxDefender/Unity/...
-    /// The leaving build writes a handoff file (the run record, or "menu") and launches the
-    /// other; the arriving build reads it on startup and carries on from the same moment.
+    /// and share a data folder for high scores and the live engine link (see EngineLink).
     /// </summary>
     public static class EngineSwitch
     {
         public const string Godot = "Godot";
         public const string Unity = "Unity";
-        /// <summary>A handoff older than this is stale (e.g. the other build failed to start).</summary>
-        const double HandoffLifetimeSeconds = 30;
 
-        /// <summary>Folder shared by both builds: high scores and handoffs live here.</summary>
+        /// <summary>Folder shared by both builds: high scores and link files live here.</summary>
         public static string DataFolder
         {
             get
@@ -123,71 +119,11 @@ namespace HyraxDefender.Core
         }
 
         public static string HighScoresPath => Path.Combine(DataFolder, HighScores.FileName);
-        static string HandoffPath => Path.Combine(DataFolder, "handoff.txt");
 
         public static string Other(string engine) => engine == Godot ? Unity : Godot;
 
-        /// <summary>
-        /// Saves the run (or null for the main menu) and starts the other engine's build.
-        /// Returns null on success (the caller should then quit), or a message for the player.
-        /// </summary>
-        public static string SwitchTo(string otherEngine, string thisExecutablePath, RunRecord run)
-        {
-            string target = FindBuild(otherEngine, thisExecutablePath);
-            if (target == null)
-                return $"{otherEngine} build not found next to this one";
-            try
-            {
-                Directory.CreateDirectory(DataFolder);
-                File.WriteAllText(HandoffPath, run != null ? run.Serialize() : "menu\n");
-                if (target.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
-                    Process.Start(new ProcessStartInfo("open", $"-n \"{target}\"") { UseShellExecute = false });
-                else
-                    Process.Start(new ProcessStartInfo(target)
-                    {
-                        WorkingDirectory = Path.GetDirectoryName(target),
-                        UseShellExecute = false,
-                    });
-                return null;
-            }
-            catch (Exception e)
-            {
-                return $"Couldn't start {otherEngine}: {e.Message}";
-            }
-        }
-
-        /// <summary>True if the other engine's build sits next to this one (so the switch can be offered).</summary>
-        public static bool CanSwitch(string otherEngine, string thisExecutablePath) =>
-            FindBuild(otherEngine, thisExecutablePath) != null;
-
-        public enum HandoffKind { None, Menu, Run }
-
-        /// <summary>Reads and deletes a fresh handoff left by the other engine, if any.</summary>
-        public static HandoffKind TakeHandoff(out RunRecord run)
-        {
-            run = null;
-            try
-            {
-                if (!File.Exists(HandoffPath))
-                    return HandoffKind.None;
-                bool fresh = (DateTime.UtcNow - File.GetLastWriteTimeUtc(HandoffPath)).TotalSeconds < HandoffLifetimeSeconds;
-                string text = File.ReadAllText(HandoffPath);
-                File.Delete(HandoffPath);
-                if (!fresh)
-                    return HandoffKind.None;
-                if (text.StartsWith("menu", StringComparison.Ordinal))
-                    return HandoffKind.Menu;
-                run = RunRecord.Parse(text);
-                return run != null ? HandoffKind.Run : HandoffKind.None;
-            }
-            catch (Exception)
-            {
-                return HandoffKind.None;
-            }
-        }
-
-        /// <summary>Finds the other engine's executable (.exe) or app bundle (.app).</summary>
-        static string FindBuild(string otherEngine, string thisExecutablePath)
+        /// <summary>Finds the other engine's executable (.exe) or app bundle (.app), or null.</summary>
+        public static string FindBuild(string otherEngine, string thisExecutablePath)
         {
             if (string.IsNullOrEmpty(thisExecutablePath))
                 return null;

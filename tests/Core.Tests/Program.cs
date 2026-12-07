@@ -16,20 +16,6 @@ namespace HyraxDefender.Core.Tests
 
         static int Main(string[] args)
         {
-            // dotnet run -- handoff <stage> <seconds>: play that long with the bot and leave
-            // a handoff file, so launching either engine build continues that run.
-            if (args.Length == 3 && args[0] == "handoff")
-            {
-                var run = new Core.Run(Stages.ById(args[1]) ?? Stages.Canyon);
-                run.Start();
-                int steps = (int)(float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) * 60f);
-                while (run.StepCount < steps && run.Score.RunActive)
-                    Replay.StepWithBot(run);
-                Directory.CreateDirectory(EngineSwitch.DataFolder);
-                File.WriteAllText(Path.Combine(EngineSwitch.DataFolder, "handoff.txt"), run.Record.Serialize());
-                Console.WriteLine($"Handoff written: {ReplayBot.Digest(run)} actors={run.Actors.Count}");
-                return 0;
-            }
 
             Check("PCG32 is deterministic", new Rng(42).NextUInt() == new Rng(42).NextUInt());
             Check("PCG32 floats stay in [0,1)", AllFloatsInRange());
@@ -48,8 +34,50 @@ namespace HyraxDefender.Core.Tests
                 Console.WriteLine($"REPLAY {stage.Id}: {first}");
             }
 
+            EngineLinkHandshake();
+
             Console.WriteLine(_failures == 0 ? "\nAll core checks passed." : $"\n{_failures} check(s) FAILED.");
             return _failures == 0 ? 0 : 1;
+        }
+
+        /// <summary>Godot active, Unity standby, in one process with native windows off: switch and back.</summary>
+        static void EngineLinkHandshake()
+        {
+            NativeWindow.Enabled = false;
+            var godot = EngineLink.Start(EngineSwitch.Godot, null, new string[0], canLaunch: false);
+            var unity = EngineLink.Start(EngineSwitch.Unity, null, new[] { EngineLink.StandbyArgument }, canLaunch: false);
+            var run = new Core.Run(Stages.Scrubland);
+            run.Start();
+            while (run.StepCount < 900)
+                Replay.StepWithBot(run);
+
+            Check("link: standby is ready", godot.BeginSwitch(run.Record, false) == null);
+            EngineLink.WakeOrder order = null;
+            for (int i = 0; i < 5 && order == null; i++)
+                order = unity.Tick();
+            Check("link: standby gets the run", order?.Run != null && order.Run.Serialize() == run.Record.Serialize());
+            var resumed = Core.Run.Resume(order.Run, null);
+            Check("link: resumed run matches", ReplayBot.Digest(resumed) == ReplayBot.Digest(run));
+            unity.Acknowledge();
+            godot.Tick();
+            Check("link: roles swap", godot.TakeSwitchResult() == EngineLink.SwitchState.Done &&
+                                      godot.CurrentRole == EngineLink.Role.Standby && unity.CurrentRole == EngineLink.Role.Active);
+
+            System.Threading.Thread.Sleep(300);
+            godot.Tick();
+            unity.Tick();
+            Check("link: and back to the menu", unity.BeginSwitch(null, false) == null);
+            order = null;
+            for (int i = 0; i < 5 && order == null; i++)
+                order = godot.Tick();
+            Check("link: menu order has no run", order != null && order.Run == null);
+            godot.Acknowledge();
+            unity.Tick();
+            Check("link: roles swap back", unity.TakeSwitchResult() == EngineLink.SwitchState.Done && godot.CurrentRole == EngineLink.Role.Active);
+
+            unity.Shutdown();
+            System.Threading.Thread.Sleep(300);
+            godot.Shutdown();
         }
 
         static void Check(string name, bool ok)

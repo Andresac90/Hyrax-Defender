@@ -17,6 +17,10 @@ run/main_scene="res://scenes/menus/main_menu.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://icon.svg"
 
+[autoload]
+
+Link="*res://scripts/core/LinkNode.cs"
+
 [display]
 
 window/size/viewport_width=1920

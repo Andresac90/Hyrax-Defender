@@ -92,8 +92,13 @@ namespace HyraxDefender
             _score.RunEnded += OnRunEnded;
         }
 
+        void OnEnable() => LinkDriver.Message += ShowMessage;
+
+        void ShowMessage(string message) => Toast(message);
+
         void OnDestroy()
         {
+            LinkDriver.Message -= ShowMessage;
             if (_score == null)
                 return;
             _score.ScoreChanged -= OnScoreChanged;
