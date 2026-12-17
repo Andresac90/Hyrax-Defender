@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://ds5jtofvtud3h"]
 
-[ext_resource type="Script" path="res://scripts/actors/PredatorView.cs" id="1_predator"]
+[ext_resource type="Script" uid="uid://ox0ix7lttk0f" path="res://scripts/actors/PredatorView.cs" id="1_predator"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_coat"]
 albedo_color = Color(0.86, 0.66, 0.26, 1)
@@ -44,6 +44,22 @@ mesh = SubResource("CapsuleMesh_torso")
 
 [node name="Head" type="MeshInstance3D" parent="." unique_id=1880040839]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, -0.85)
+mesh = SubResource("SphereMesh_head")
+
+[node name="Legs" type="MeshInstance3D" parent="." unique_id=577365800]
+transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0.25, 0.15, -0.5)
+mesh = SubResource("SphereMesh_head")
+
+[node name="Leg" type="MeshInstance3D" parent="Legs" unique_id=119965199]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 0)
+mesh = SubResource("SphereMesh_head")
+
+[node name="Leg2" type="MeshInstance3D" parent="Legs" unique_id=305669399]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2)
+mesh = SubResource("SphereMesh_head")
+
+[node name="Leg3" type="MeshInstance3D" parent="Legs" unique_id=94941492]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 2)
 mesh = SubResource("SphereMesh_head")
 
 [node name="Tail" type="MeshInstance3D" parent="." unique_id=774714312]
