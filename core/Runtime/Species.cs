@@ -27,11 +27,11 @@ namespace HyraxDefender.Core
 
     public sealed class PredatorStats
     {
-        public float Speed = 4f;
+        public float Speed = 5.5f;
         public int Points = 100;
         public int RushPoints = 200;
         public bool CanRush = true;
-        public float RushTimeLimit = 1.3f;
+        public float RushTimeLimit = 1.15f;
         public bool Flies;
         /// <summary>Height above the hyrax this predator strikes at.</summary>
         public float StrikeHeight = 0.3f;
@@ -44,7 +44,7 @@ namespace HyraxDefender.Core
     {
         public static readonly HitShape HyraxHit = HitShape.Sphere(new Vec3(0f, 0.4f, 0f), 0.55f);
         public static readonly HitShape RockHit = HitShape.Sphere(Vec3.Zero, 0.8f);
-        public const float RockFallAcceleration = 4f;
+        public const float RockFallAcceleration = 6f;
         public const int RockPoints = 50;
         /// <summary>Golden acacia pod: a generous target, it's a reward.</summary>
         public static readonly HitShape PodHit = HitShape.Sphere(Vec3.Zero, 0.75f);
@@ -52,7 +52,7 @@ namespace HyraxDefender.Core
 
         static PredatorStats FourLegged() => new PredatorStats
         {
-            Speed = 6f,
+            Speed = 8.5f,
             SpawnSideDistance = 11f,
             Hit = HitShape.Sphere(new Vec3(0f, 0.6f, 0f), 0.9f),
         };
@@ -61,7 +61,7 @@ namespace HyraxDefender.Core
         {
             [Species.Eagle] = new PredatorStats
             {
-                Speed = 7f,
+                Speed = 10f,
                 Points = 150,
                 CanRush = false,
                 Flies = true,
@@ -71,7 +71,7 @@ namespace HyraxDefender.Core
             },
             [Species.Snake] = new PredatorStats
             {
-                Speed = 3f,
+                Speed = 4.5f,
                 Points = 120,
                 StrikeHeight = 0.2f,
                 SpawnSideDistance = 5f,

@@ -34,6 +34,7 @@ namespace HyraxDefender
         GameHud _hud;
         AudioStreamPlayer _gunshot;
         StandardMaterial3D _markerMaterial;
+        ParticleRenderer _particles;
 
         public override void _Ready()
         {
@@ -64,11 +65,17 @@ namespace HyraxDefender
             }
             Session.SelectedStage = Run.Stage;
 
+            _particles = new ParticleRenderer { Name = "Particles" };
+            AddChild(_particles);
             ApplyStageLook();
             BuildProps();
             Run.ActorSpawned += SpawnView;
             Run.ActorRemoved += RemoveView;
             Run.FeedbackRaised += OnFeedback;
+            Run.SoundPlayed += OnSound;
+            Run.EffectSpawned += OnEffect;
+            Run.Score.ReloadStateChanged += OnReloadState;
+            AudioNode.Instance?.PlayMusic(SoundBank.LevelMusic, true);
             _hud.Bind(this);
             foreach (var actor in Run.Actors)
                 SpawnView(actor);
@@ -84,6 +91,19 @@ namespace HyraxDefender
             Run.ActorSpawned -= SpawnView;
             Run.ActorRemoved -= RemoveView;
             Run.FeedbackRaised -= OnFeedback;
+            Run.SoundPlayed -= OnSound;
+            Run.EffectSpawned -= OnEffect;
+            Run.Score.ReloadStateChanged -= OnReloadState;
+        }
+
+        static void OnSound(SoundEvent sound) => AudioNode.Instance?.Play(sound);
+
+        void OnEffect(EffectEvent effect) => _particles.Spawn(effect);
+
+        static void OnReloadState(bool reloading)
+        {
+            if (reloading)
+                AudioNode.Instance?.Play(SoundBank.Reload, 0.8f);
         }
 
         public override void _Process(double delta)
@@ -98,6 +118,7 @@ namespace HyraxDefender
                 view.Sync();
             UpdateRockMarkers();
             _hud.SetTrackProgress(Run.Progress);
+            AudioNode.Instance?.SetMusicPitch(Run.InFinalStretch && Run.Score.RunActive ? 1.07f : 1f);
         }
 
         // Tab is caught here, before the GUI, which would otherwise use it to move focus.
@@ -139,6 +160,8 @@ namespace HyraxDefender
             if (!shot.Fired)
             {
                 _hud.DryFire();
+                if (Run.Score.RunActive && !Run.Score.Reloading)
+                    AudioNode.Instance?.Play(SoundBank.DryFire, 0.7f);
                 return;
             }
             _gunshot.PitchScale = (float)GD.RandRange(0.92, 1.08);
@@ -154,6 +177,8 @@ namespace HyraxDefender
         {
             var view = _packed.TryGetValue(actor.Species, out var scene) ? scene.Instantiate<ActorView>() : CreatePodView();
             _actors.AddChild(view);
+            if (actor.Kind != ActorKind.Bonus)
+                Toon.Apply(view, actor.Kind == ActorKind.Hyrax ? 0.012f : 0.022f);
             view.Bind(actor);
             _views[actor] = view;
             if (actor is Core.FallingRock)
@@ -183,7 +208,7 @@ namespace HyraxDefender
                     Material = new StandardMaterial3D
                     {
                         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                        AlbedoColor = gold,
+                        AlbedoColor = gold * 1.8f, // HDR: blooms
                     },
                 },
                 Scale = new Vector3(0.55f, 0.55f, 1.1f),
@@ -222,26 +247,112 @@ namespace HyraxDefender
         void OnFeedback(Feedback feedback)
         {
             _hud.ShowFeedback(feedback, _camera);
-            Vector3 at = feedback.Point.ToGodot();
-            if (feedback.Kind == FeedbackKind.Bonus || feedback.Kind == FeedbackKind.ExtraLife)
-                SpawnBurst(at, new Color(1f, 0.8f, 0.15f), 22);
-            else if (feedback.Kind == FeedbackKind.Tagged || feedback.Kind == FeedbackKind.RushStopped)
-                SpawnBurst(at, new Color(1f, 0.85f, 0.3f), feedback.HasBonus ? 18 : 10);
-            else if (feedback.Kind == FeedbackKind.RockLanded)
-                SpawnBurst(at, new Color(0.6f, 0.55f, 0.5f), 8);
-            else if (feedback.Kind == FeedbackKind.Saved)
-                SpawnBurst(at, new Color(0.5f, 1f, 0.5f), 6);
+            // Particles and sounds for feedback come from the core (EffectSpawned, SoundPlayed).
         }
 
+        static ImageTexture MakeTexture(byte[] pixels, int size)
+        {
+            var image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, pixels);
+            image.GenerateMipmaps();
+            return ImageTexture.CreateFromImage(image);
+        }
+
+        /// <summary>Sun, fill light, sky, fog and grading from the stage's light settings, plus the ground texture.</summary>
         void ApplyStageLook()
         {
-            _ground.MaterialOverride = new StandardMaterial3D { AlbedoColor = Run.Stage.GroundColor.ToGodot() };
+            StageDef stage = Run.Stage;
+            _ground.MaterialOverride = Toon.Material(Colors.White, MakeTexture(Textures.Ground(stage), 256),
+                uvScale: new Vector3(250f, 250f, 1f), rim: 0f);
+            if (GetNodeOrNull("Zoo") is Node zoo)
+            {
+                Toon.Apply(zoo, 0.03f);
+                // The giant cage frames and 10x fences wall off the view like scaffolding;
+                // the open habitat reads better.
+                foreach (Node child in zoo.GetChildren())
+                    if (child is Node3D piece && (piece.Name.ToString().StartsWith("cage_bars")
+                        || (piece.Name.ToString().StartsWith("fence_section") && piece.Scale.Y >= 5f)))
+                        piece.Visible = false;
+            }
+
+            var sun = GetNode<DirectionalLight3D>("Sun");
+            Vector3 sunDirection = stage.SunDirection.ToGodot();
+            sun.GlobalBasis = Basis.LookingAt(sunDirection, Mathf.Abs(sunDirection.Y) > 0.99f ? Vector3.Forward : Vector3.Up);
+            sun.LightColor = stage.SunColor.ToGodot();
+            sun.LightEnergy = stage.SunEnergy;
+            sun.ShadowEnabled = true;
+            sun.ShadowBlur = 2.5f;
+            sun.LightAngularDistance = 0.6f;
+            sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits;
+            sun.DirectionalShadowMaxDistance = 80f;
+
+            Vector3 fillDirection = new Vector3(-sunDirection.X, -0.45f, -sunDirection.Z).Normalized();
+            var fill = new DirectionalLight3D
+            {
+                Name = "Fill",
+                LightColor = stage.FillColor.ToGodot(),
+                LightEnergy = stage.FillEnergy,
+                LightSpecular = 0.1f,
+                ShadowEnabled = false,
+            };
+            AddChild(fill);
+            fill.GlobalBasis = Basis.LookingAt(fillDirection, Vector3.Up);
+
+            var env = GetNode<WorldEnvironment>("WorldEnvironment").Environment;
+            if (env.Sky?.SkyMaterial is ProceduralSkyMaterial sky)
+            {
+                sky.SkyTopColor = stage.SkyTop.ToGodot();
+                sky.SkyHorizonColor = stage.SkyHorizon.ToGodot();
+                sky.GroundHorizonColor = stage.SkyHorizon.ToGodot();
+                sky.GroundBottomColor = stage.SkyGround.ToGodot();
+                sky.SunAngleMax = 25f;
+                sky.SunCurve = 0.12f;
+            }
+            env.AmbientLightSource = Godot.Environment.AmbientSource.Sky;
+            env.AmbientLightSkyContribution = 1f;
+            env.AmbientLightEnergy = stage.AmbientEnergy;
+            env.TonemapMode = Godot.Environment.ToneMapper.Aces;
+            env.TonemapExposure = 0.92f;
+            env.TonemapWhite = 6f;
+            env.SsaoEnabled = true;
+            env.SsaoRadius = 1.2f;
+            env.SsaoIntensity = 1.0f;
+            env.GlowEnabled = true;
+            env.GlowIntensity = 0.7f;
+            env.GlowBloom = 0.04f;
+            env.GlowHdrThreshold = 1.1f;
+            env.AdjustmentEnabled = true;
+            env.AdjustmentContrast = 1.06f;
+            env.AdjustmentSaturation = 1.18f;
+            env.FogEnabled = true;
+            env.FogLightColor = stage.FogColor.ToGodot();
+            env.FogDensity = stage.FogDensity;
+            env.FogSunScatter = 0.25f;
+            env.FogAerialPerspective = 0.35f;
+            env.FogSkyAffect = 0.1f;
+            // Bounce light off the sunlit sand and rock, and faint shafts of sunlight in the haze.
+            env.SsilEnabled = true;
+            env.SsilRadius = 4f;
+            env.SsilIntensity = 0.8f;
+            env.VolumetricFogEnabled = false; // reads as haze over the bright sand; SSIL carries the bounce light
+            env.VolumetricFogDensity = 0.0015f;
+            env.VolumetricFogAlbedo = stage.FogColor.ToGodot();
+            env.VolumetricFogAnisotropy = 0.6f;
+            env.VolumetricFogLength = 120f;
+            env.VolumetricFogSkyAffect = 0f;
+            sun.LightVolumetricFogEnergy = 1f;
         }
 
         void BuildProps()
         {
-            var material = new StandardMaterial3D { AlbedoColor = Run.Stage.PropColor.ToGodot() };
-            PrimitiveMesh[] meshes = { new BoxMesh(), new SphereMesh(), new PrismMesh() };
+            var material = Toon.Material(Colors.White, MakeTexture(Textures.Rock(Run.Stage), 128),
+                triplanar: true, uvScale: new Vector3(0.35f, 0.35f, 0.35f), outline: 0.03f, rim: 0.2f, flat: true);
+            // Chunky low-poly rocks: few-sided spheres and boxes with flat facets.
+            PrimitiveMesh[] meshes =
+            {
+                new SphereMesh { RadialSegments = 7, Rings = 4 },
+                new SphereMesh { RadialSegments = 6, Rings = 3 },
+                new CylinderMesh { TopRadius = 0.32f, BottomRadius = 0.5f, RadialSegments = 6, Rings = 1 },
+            };
             foreach (var mesh in meshes)
                 mesh.Material = material;
             foreach (var placement in Run.Props)
@@ -284,33 +395,6 @@ namespace HyraxDefender
             tween.TweenProperty(light, "light_energy", 0f, 0.25f);
             tween.TweenProperty(orb, "scale", Vector3.One * 3f, 0.25f);
             tween.Chain().TweenCallback(Callable.From(light.QueueFree));
-        }
-
-        /// <summary>Little cubes flying out of an impact.</summary>
-        void SpawnBurst(Vector3 at, Color color, int count)
-        {
-            var material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = color };
-            var mesh = new BoxMesh { Material = material };
-            for (int i = 0; i < count; i++)
-            {
-                var bit = new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-                AddChild(bit);
-                bit.GlobalPosition = at;
-                float size = (float)GD.RandRange(0.08, 0.16);
-                bit.Scale = Vector3.One * size;
-                var direction = new Vector3((float)GD.RandRange(-1, 1), (float)GD.RandRange(-1, 1), (float)GD.RandRange(-1, 1)).Normalized();
-                Vector3 velocity = direction * (float)GD.RandRange(3, 6) + Vector3.Up * 3f;
-                Vector3 start = at;
-                var tween = bit.CreateTween();
-                tween.TweenMethod(Callable.From<float>(t =>
-                {
-                    float age = t * 0.5f;
-                    bit.GlobalPosition = start + velocity * age + Vector3.Down * 7f * age * age;
-                    bit.Rotation = new Vector3(age * 7f, age * 5f, 0f);
-                    bit.Scale = Vector3.One * size * (1f - t);
-                }), 0f, 1f, 0.5f);
-                tween.TweenCallback(Callable.From(bit.QueueFree));
-            }
         }
     }
 }

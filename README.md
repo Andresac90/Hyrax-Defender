@@ -36,6 +36,7 @@ choreographed peaks, skill that shows up in the score, and rewards worth aiming 
 | `godot/` | Godot 4.7 **.NET** project: scenes, models and thin C# views (`scripts/`) that draw the core and pass input back. |
 | `unity/` | Unity 6000.6.0f1 project: scenes, prefabs and thin C# views (`Assets/Scripts`). The core comes in as the local package `com.awawas.hyraxdefender.core`. |
 | `tests/Core.Tests` | .NET checks for the core, plus a replay digest per stage. |
+| `tools/` | Python asset generators (numpy, scipy, scikit-image, ffmpeg): `make_hyrax_model.py` (the sculpted hyrax `.glb` for both engines), `make_audio.py` (SFX and music), `make_hyrax_calls.py` (hyrax calls cut from the real recordings in `tools/source_audio/`). |
 
 Change gameplay **only in `core/`**: both engines pick it up. Change looks, sounds and
 effects in each engine's views.
@@ -80,6 +81,26 @@ effects in each engine's views.
   .NET 8+ SDK, then open `godot/project.godot`.
 - **Unity:** Unity Hub → Add → `unity/` folder, with Unity 6000.6.0f1. Open
   `Assets/Scenes/MainMenu.unity` and press Play.
+
+## Look and sound
+
+- **Art style:** a shared toon look. There's a soft two-tone light with violet shadows, a rim light and dark outlines, and low-poly rocks with flat facets. The hyrax model has vertex colours.
+  - Godot: `godot/assets/shaders/toon.gdshader` and `outline.gdshader`.
+  - Unity: `unity/Assets/Resources/Shaders/Toon.shader`.
+  - Each engine applies the look through its own `Toon.cs`.
+- **Lighting** comes from each stage's light fields in `core/Runtime/Stages.cs`, using each engine's strengths:
+  - Godot: SSAO, SSIL, glow, ACES and fog.
+  - Unity URP: soft 4-cascade shadows, SSAO, bloom, ACES, colour grading and vignette (`StageLook.cs`).
+- **Sounds and particles** are core events (`Run.SoundPlayed`, `Run.EffectSpawned`), so both engines play the same cues.
+  - The core simulates the particles (`Particles.cs`); each engine only draws them.
+- **Audio files** are WAVs in `godot/assets/audio/game/` and `unity/Assets/Resources/Audio/`.
+  - To regenerate: `python3 tools/make_audio.py`, then `python3 tools/make_hyrax_calls.py`.
+  - Copy the WAVs to Unity.
+  - Run `godot --headless --import --path godot`, or Godot keeps playing its old cached copies.
+- **Hyrax call credits:**
+  - Lee Koren, rock hyrax at Ein Gedi (CC BY).
+  - mamushkin on Freesound (CC0).
+  - The "awawa" meme clip in `tools/source_audio/awawa/`, used for this student/portfolio project only.
 
 ## Builds
 

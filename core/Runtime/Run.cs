@@ -66,7 +66,7 @@ namespace HyraxDefender.Core
 
         // Encounter placement
         const float SpawnDistanceMin = 15f, SpawnDistanceMax = 23f, SpawnLateralRange = 7f;
-        const float ThreatDelayMin = 0.3f, ThreatDelayMax = 0.8f;
+        const float ThreatDelayMin = 0.2f, ThreatDelayMax = 0.55f;
         const float RockDropHeight = 9f;
 
         // Skill bonuses (each adds to the tag's base points before the combo multiplier)
@@ -84,7 +84,9 @@ namespace HyraxDefender.Core
         static readonly float[] StampedeAt = { 0.33f, 0.66f };
         /// <summary>Last stretch of the stage: more doubles, and a banner.</summary>
         public const float FinalStretchSeconds = 20f;
-        const float PodFirstMin = 10f, PodFirstMax = 16f, PodIntervalMin = 16f, PodIntervalMax = 24f;
+        const float PodFirstMin = 7f, PodFirstMax = 11f, PodIntervalMin = 12f, PodIntervalMax = 18f;
+        /// <summary>The same sound file never starts twice within this many seconds.</summary>
+        const float SoundRepeatGap = 0.12f;
 
         public StageDef Stage { get; }
         public Rail Rail { get; }
@@ -110,8 +112,18 @@ namespace HyraxDefender.Core
         public event Action<Feedback> FeedbackRaised;
         /// <summary>Big banner text ("STAMPEDE!", "COMBO x4!"); the bool marks danger (red) vs. reward.</summary>
         public event Action<string, bool> Announced;
+        /// <summary>A sound to play (animal calls, hits, set pieces). Input sounds are the view's.</summary>
+        public event Action<SoundEvent> SoundPlayed;
+        /// <summary>A particle burst to spawn.</summary>
+        public event Action<EffectEvent> EffectSpawned;
+
+        /// <summary>True in the last FinalStretchSeconds (views speed the music up).</summary>
+        public bool InFinalStretch => _finalStretch;
 
         readonly Rng _rng;
+        /// <summary>Cosmetic randomness (sound variants, pitch): never touches the gameplay generator.</summary>
+        readonly Rng _fx;
+        readonly Dictionary<string, float> _lastSound = new Dictionary<string, float>();
         readonly List<Actor> _actors = new List<Actor>();
         readonly List<(float time, Action action)> _scheduled = new List<(float, Action)>();
         float _accumulator;
@@ -138,6 +150,15 @@ namespace HyraxDefender.Core
             Score = new ScoreKeeper(stage, highScores);
             int actualSeed = seed ?? stage.RngSeed;
             _rng = new Rng((ulong)actualSeed);
+            _fx = new Rng((ulong)actualSeed * 31UL + 17UL);
+            Score.RunEnded += results => Sound(results.Cleared ? "stage_clear" : "game_over", Vec3.Zero, 1f, false);
+            int lives = Score.Lives;
+            Score.LivesChanged += now =>
+            {
+                if (now < lives)
+                    Sound("life_lost", Vec3.Zero, 1f, false);
+                lives = now;
+            };
             Record = new RunRecord(stage.Id, actualSeed);
             Props = Scenery.Scatter(stage, Rail);
             Camera = CameraAt(0f);
@@ -234,6 +255,7 @@ namespace HyraxDefender.Core
                 Score.Miss();
                 Vec3 missPoint = origin + direction * MissFlashDistance;
                 Raise(FeedbackKind.Missed, missPoint, 0);
+                Sound("miss", missPoint, 0.35f, false);
                 return new ShotOutcome(true, false, missPoint);
             }
             Vec3 hitPoint = origin + direction * bestDistance;
@@ -267,7 +289,7 @@ namespace HyraxDefender.Core
             {
                 float time = Elapsed + (Score.RunActive ? _accumulator : 0f);
                 Pose pose = CameraAt(time);
-                if (_shake <= 0f)
+                if (_shake <= 0f || !GameSettings.ScreenShake)
                     return pose;
                 float amount = _shake * _shake * 0.35f;
                 Vec3 offset = pose.Right * (MathF.Sin(time * 71f) + MathF.Sin(time * 37f)) * 0.5f * amount
@@ -294,6 +316,23 @@ namespace HyraxDefender.Core
 
         internal void Announce(string text, bool danger) => Announced?.Invoke(text, danger);
 
+        internal void Sound(string name, Vec3 point, float volume = 1f, bool positional = true, float pitch = 1f)
+        {
+            if (SoundPlayed == null)
+                return; // nobody listening (tests, fast-forward): skip, and keep the variants in step
+            if (_lastSound.TryGetValue(name, out float last) && Elapsed - last < SoundRepeatGap)
+                return;
+            _lastSound[name] = Elapsed;
+            SoundPlayed.Invoke(new SoundEvent(name, point, volume, pitch * _fx.Range(0.94f, 1.06f), positional));
+        }
+
+        internal void Sound(string[] variants, Vec3 point, float volume = 1f, bool positional = true, float pitch = 1f) =>
+            Sound(variants[_fx.Index(variants.Length)], point, volume, positional, pitch);
+
+        internal string PickSpeciesCall(Species species) => SoundBank.SpeciesCall(species, _fx);
+
+        internal void Effect(EffectKind kind, Vec3 point) => EffectSpawned?.Invoke(new EffectEvent(kind, point));
+
         /// <summary>
         /// Scores a tagged threat with its skill bonuses (quick draw, bullseye, close call,
         /// double), then the combo multiplier, and raises the feedback.
@@ -311,8 +350,26 @@ namespace HyraxDefender.Core
             int multiplierBefore = Score.Multiplier;
             int points = Score.Tag(basePoints * halves / 2);
             Raise(kind, point, points, labels.Count > 0 ? string.Join("  ", labels) : null);
+            if (kind == FeedbackKind.RushStopped)
+            {
+                Sound("rush_stopped", point, 1f, false);
+                Effect(EffectKind.RushBlast, point);
+            }
+            else
+            {
+                Sound(labels.Count > 0 ? "tag_bonus" : "tag", point, 0.9f, false);
+                Effect(labels.Count > 0 ? EffectKind.BonusSparks : EffectKind.TagSparks, point);
+            }
+            if (actor.Species == Species.Eagle)
+                Effect(EffectKind.Feathers, point);
+            else if (actor.Kind == ActorKind.Rock)
+                Effect(EffectKind.RockDebris, point);
+            else if (actor.Species != Species.Snake && Vec3.Distance(actor.Position, Camera.Position) > 6f)
+                Effect(EffectKind.DustPuff, actor.Position);
             if (labels.Count >= 2)
                 HitStop(0.08f, 0.05f);
+            if (Score.Multiplier > multiplierBefore)
+                Sound("combo_up", point, 0.8f, false, 1f + 0.07f * (Score.Multiplier - 2));
             if (Score.Multiplier > multiplierBefore && Score.Multiplier >= 3)
                 Announce($"COMBO x{Score.Multiplier}!", false);
             return points;
@@ -321,16 +378,19 @@ namespace HyraxDefender.Core
         internal void CollectPod(GoldenPod pod, Vec3 point)
         {
             Score.RefillAmmo();
+            Effect(EffectKind.PodSparkle, point);
             if (Score.GainLife())
             {
                 Score.Tag(0);
                 Raise(FeedbackKind.ExtraLife, point, 0);
                 Announce("EXTRA LIFE!", false);
+                Sound("extra_life", point, 1f, false);
             }
             else
             {
                 int points = Score.Tag(SpeciesCatalog.PodPoints);
                 Raise(FeedbackKind.Bonus, point, points);
+                Sound("pod_collect", point, 1f, false);
             }
             HitStop(0.1f, 0.05f);
             AddShake(0.1f);
@@ -357,6 +417,7 @@ namespace HyraxDefender.Core
             {
                 _finalStretch = true;
                 Announce("FINAL STRETCH!", false);
+                Sound("final_stretch", Vec3.Zero, 1f, false);
             }
             if (canSpawn && Elapsed >= _nextPodTime)
             {
@@ -411,6 +472,7 @@ namespace HyraxDefender.Core
         void Stampede(int count)
         {
             Announce("STAMPEDE!", true);
+            Sound("stampede", Vec3.Zero, 1f, false);
             AddShake(0.2f);
             for (int i = 0; i < count; i++)
             {
@@ -418,7 +480,7 @@ namespace HyraxDefender.Core
                 SpawnEncounter(i * 0.35f, lateral, forceThreat: true);
             }
             // A breather after the wave.
-            _nextEncounterTime = MathF.Max(_nextEncounterTime, Elapsed + 2.5f + count * 0.35f);
+            _nextEncounterTime = MathF.Max(_nextEncounterTime, Elapsed + 1.6f + count * 0.3f);
         }
 
         /// <summary>Bonus target arcing across the view from one side.</summary>
@@ -431,6 +493,7 @@ namespace HyraxDefender.Core
             Vec3 start = (camera.Position + forward * _rng.Range(13f, 17f) + right * side * _rng.Range(5f, 7f)).WithY(0.2f);
             Vec3 velocity = right * -side * _rng.Range(3.5f, 4.5f) + forward * 2.5f + Vec3.Up * _rng.Range(7f, 8f);
             Add(new GoldenPod(this, start, velocity));
+            Sound("pod_appear", start, 1f);
         }
 
         void SpawnEncounter(float extraDelay, float? lateral = null, bool forceThreat = false)

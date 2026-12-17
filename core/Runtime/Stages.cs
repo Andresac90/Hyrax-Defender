@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace HyraxDefender.Core
@@ -14,11 +15,11 @@ namespace HyraxDefender.Core
         public float DurationSec = 130f;
 
         // Pacing
-        public float FirstEncounterDelay = 1f;
-        public float EncounterIntervalMin = 1.5f;
-        public float EncounterIntervalMax = 2.4f;
+        public float FirstEncounterDelay = 0.6f;
+        public float EncounterIntervalMin = 1.1f;
+        public float EncounterIntervalMax = 1.75f;
         /// <summary>How long a hyrax stays out before escaping safely.</summary>
-        public float HyraxExposureTime = 3.6f;
+        public float HyraxExposureTime = 2.9f;
 
         // Threat weights
         public float EagleWeight = 1f;
@@ -37,6 +38,31 @@ namespace HyraxDefender.Core
         public Rgb GroundColor = new Rgb(0.62f, 0.5f, 0.36f);
         public Rgb PropColor = new Rgb(0.5f, 0.42f, 0.36f);
         public float PropDensity = 0.6f;
+
+        // Light (both engines build their sun, sky, fog and grading from these)
+        /// <summary>Sun height above the horizon and compass direction, degrees.</summary>
+        public float SunElevation = 40f, SunAzimuth = 35f;
+        public Rgb SunColor = new Rgb(1f, 0.9f, 0.75f);
+        public float SunEnergy = 1.35f;
+        /// <summary>Soft bounce light from the opposite side (no shadows).</summary>
+        public Rgb FillColor = new Rgb(0.55f, 0.65f, 0.9f);
+        public float FillEnergy = 0.3f;
+        public Rgb SkyTop = new Rgb(0.26f, 0.5f, 0.86f);
+        public Rgb SkyHorizon = new Rgb(0.92f, 0.8f, 0.64f);
+        public Rgb SkyGround = new Rgb(0.36f, 0.29f, 0.21f);
+        public float AmbientEnergy = 0.9f;
+        public Rgb FogColor = new Rgb(0.9f, 0.8f, 0.66f);
+        public float FogDensity = 0.007f;
+
+        /// <summary>Direction the sunlight travels (from the sun toward the ground), core space.</summary>
+        public Vec3 SunDirection
+        {
+            get
+            {
+                float e = SunElevation * MathF.PI / 180f, a = SunAzimuth * MathF.PI / 180f;
+                return new Vec3(-MathF.Cos(e) * MathF.Sin(a), -MathF.Sin(e), -MathF.Cos(e) * MathF.Cos(a));
+            }
+        }
     }
 
     /// <summary>The stages, in menu order. The one place stage tuning lives, for both engines.</summary>
@@ -48,15 +74,22 @@ namespace HyraxDefender.Core
             DisplayName = "Canyon",
             Description = "Tall red walls and plenty of eagles diving from above.",
             RngSeed = 1101,
-            DurationSec = 120f,
+            DurationSec = 100f,
             EagleWeight = 1.6f,
             LeopardWeight = 0.8f,
             SnakeWeight = 0.6f,
             RockWeight = 1f,
             RushChance = 0.18f,
-            GroundColor = new Rgb(0.7f, 0.42f, 0.28f),
-            PropColor = new Rgb(0.62f, 0.34f, 0.22f),
+            GroundColor = new Rgb(0.84f, 0.58f, 0.42f),
+            PropColor = new Rgb(0.86f, 0.5f, 0.38f),
             PropDensity = 0.8f,
+            // Late afternoon: low warm sun raking across red rock.
+            SunElevation = 26f, SunAzimuth = 50f,
+            SunColor = new Rgb(1f, 0.9f, 0.74f), SunEnergy = 1.4f,
+            FillColor = new Rgb(0.6f, 0.7f, 1f), FillEnergy = 0.35f,
+            SkyTop = new Rgb(0.3f, 0.6f, 0.95f), SkyHorizon = new Rgb(0.98f, 0.88f, 0.74f), SkyGround = new Rgb(0.6f, 0.45f, 0.35f),
+            AmbientEnergy = 0.75f,
+            FogColor = new Rgb(0.95f, 0.86f, 0.74f), FogDensity = 0.002f,
         };
 
         public static readonly StageDef Scrubland = new StageDef
@@ -65,17 +98,24 @@ namespace HyraxDefender.Core
             DisplayName = "Scrubland",
             Description = "Dry brush hides snakes and stalking leopards.",
             RngSeed = 2202,
-            DurationSec = 130f,
-            EncounterIntervalMin = 1.4f,
-            EncounterIntervalMax = 2.2f,
+            DurationSec = 105f,
+            EncounterIntervalMin = 1.0f,
+            EncounterIntervalMax = 1.6f,
             EagleWeight = 0.7f,
             LeopardWeight = 1.2f,
             SnakeWeight = 1.4f,
             RockWeight = 0.2f,
             RushChance = 0.22f,
-            GroundColor = new Rgb(0.6f, 0.56f, 0.34f),
-            PropColor = new Rgb(0.36f, 0.42f, 0.22f),
+            GroundColor = new Rgb(0.72f, 0.7f, 0.42f),
+            PropColor = new Rgb(0.5f, 0.68f, 0.38f),
             PropDensity = 0.55f,
+            // Bright, hazy midday over dry grass.
+            SunElevation = 52f, SunAzimuth = 20f,
+            SunColor = new Rgb(1f, 0.96f, 0.86f), SunEnergy = 1.4f,
+            FillColor = new Rgb(0.6f, 0.75f, 1f), FillEnergy = 0.35f,
+            SkyTop = new Rgb(0.28f, 0.62f, 0.98f), SkyHorizon = new Rgb(0.9f, 0.94f, 0.86f), SkyGround = new Rgb(0.5f, 0.5f, 0.3f),
+            AmbientEnergy = 0.75f,
+            FogColor = new Rgb(0.88f, 0.92f, 0.86f), FogDensity = 0.0018f,
         };
 
         public static readonly StageDef RockyOutcrop = new StageDef
@@ -84,10 +124,10 @@ namespace HyraxDefender.Core
             DisplayName = "Rocky Outcrop",
             Description = "Fast and dense: every predator type, falling rocks, and frequent rushes.",
             RngSeed = 3303,
-            DurationSec = 140f,
-            EncounterIntervalMin = 1.1f,
-            EncounterIntervalMax = 1.8f,
-            HyraxExposureTime = 3.2f,
+            DurationSec = 110f,
+            EncounterIntervalMin = 0.85f,
+            EncounterIntervalMax = 1.35f,
+            HyraxExposureTime = 2.6f,
             DoubleChanceStart = 0.25f,
             DoubleChanceEnd = 0.6f,
             EagleWeight = 1f,
@@ -95,9 +135,16 @@ namespace HyraxDefender.Core
             SnakeWeight = 1f,
             RockWeight = 0.8f,
             RushChance = 0.3f,
-            GroundColor = new Rgb(0.52f, 0.5f, 0.46f),
-            PropColor = new Rgb(0.45f, 0.44f, 0.42f),
+            GroundColor = new Rgb(0.66f, 0.58f, 0.56f),
+            PropColor = new Rgb(0.66f, 0.6f, 0.62f),
             PropDensity = 0.7f,
+            // Sunset: a deep orange sun on the horizon, purple sky, long shadows.
+            SunElevation = 13f, SunAzimuth = -35f,
+            SunColor = new Rgb(1f, 0.72f, 0.5f), SunEnergy = 1.45f,
+            FillColor = new Rgb(0.55f, 0.55f, 1f), FillEnergy = 0.45f,
+            SkyTop = new Rgb(0.32f, 0.36f, 0.75f), SkyHorizon = new Rgb(1f, 0.72f, 0.58f), SkyGround = new Rgb(0.45f, 0.35f, 0.4f),
+            AmbientEnergy = 0.7f,
+            FogColor = new Rgb(0.95f, 0.72f, 0.66f), FogDensity = 0.0025f,
         };
 
         public static readonly IReadOnlyList<StageDef> All = new[] { Canyon, Scrubland, RockyOutcrop };

@@ -42,6 +42,7 @@ namespace HyraxDefender
             _resultsTitle = GetNode<Label>("ResultsPanel/Margin/VBox/Title");
             _resultsStats = GetNode<Label>("ResultsPanel/Margin/VBox/Stats");
 
+            AudioNode.AddButtonSounds(this);
             _resumeButton.Pressed += () => SetPaused(false);
             GetNode<Button>("PausePanel/Margin/VBox/RestartButton").Pressed += Restart;
             GetNode<Button>("PausePanel/Margin/VBox/MenuButton").Pressed += GoToMenu;

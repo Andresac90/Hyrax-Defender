@@ -171,9 +171,20 @@ namespace HyraxDefender.Core
         /// <summary>0..1 share of the exposure time left; the view can show a timer ring.</summary>
         public float ExposureLeft => _gone ? 0f : Ease.Clamp01(1f - Age / _exposureTime);
 
+        // ---- Face and head, for views only ----
+        /// <summary>Head turn on top of the body, radians (glances around).</summary>
+        public float HeadYaw { get; private set; }
+        /// <summary>Head tilt, radians: positive = nose down (nibbling), negative = looking up.</summary>
+        public float HeadPitch { get; private set; }
+        /// <summary>1 = eyes open, 0 = shut (blinks).</summary>
+        public float EyeOpen { get; private set; } = 1f;
+        /// <summary>0..1 how far the mouth is open (calls and shrieks bare the tusks).</summary>
+        public float MouthOpen { get; private set; }
+
         readonly float _exposureTime;
         readonly float _glancePhase;
-        bool _gone;
+        bool _gone, _called, _alarmed;
+        float _callTime = -10f;
         Tween _popTween, _exitTween;
 
         internal Hyrax(Run run, Vec3 position, Vec3 facing, float exposureTime, float glancePhase)
@@ -183,13 +194,69 @@ namespace HyraxDefender.Core
             _exposureTime = exposureTime;
             _glancePhase = glancePhase;
             BodyOffsetY = -1f;
-            _popTween = new Tween(0.22f, t => BodyOffsetY = -1f + Ease.BackOut(t));
+            _popTween = new Tween(0.16f, t => BodyOffsetY = -1f + Ease.BackOut(t));
         }
 
         public bool IsVulnerable => !_gone;
 
+        void Call(string[] sounds, float volume)
+        {
+            Run.Sound(sounds, Position + Vec3.Up * 0.6f, volume);
+            _callTime = Age;
+        }
+
+        void AnimateFace()
+        {
+            // Mouth: opens with each call, so the tusks flash.
+            float sinceCall = Age - _callTime;
+            MouthOpen = sinceCall < 0.45f ? MathF.Sin(sinceCall / 0.45f * MathF.PI) : 0f;
+            // Blink every few seconds (each hyrax on its own rhythm).
+            float blink = (Age * 0.45f + _glancePhase) % 1f;
+            EyeOpen = blink < 0.04f ? 0.1f : 1f;
+            if (_gone)
+                return;
+            if (Threatened)
+                EyeOpen = 1.2f; // wide-eyed
+            // Now and then a big, silly yawn that shows off the tusks.
+            float yawn = (Age * 0.2f + _glancePhase * 0.31f) % 1f;
+            if (!Threatened && yawn < 0.14f)
+            {
+                float y = MathF.Sin(yawn / 0.14f * MathF.PI);
+                MouthOpen = MathF.Max(MouthOpen, y);
+                EyeOpen = 1f - 0.85f * y;
+                HeadYaw = 0f;
+                HeadPitch = -0.4f * y;
+                return;
+            }
+            if (Threatened)
+            {
+                // Alert: head up, scanning fast.
+                HeadYaw = MathF.Sin(Age * 5.5f + _glancePhase) * 0.7f;
+                HeadPitch = -0.3f + MathF.Sin(Age * 9f) * 0.05f;
+            }
+            else
+            {
+                // Foraging: slow looks around and quick nibbles.
+                HeadYaw = MathF.Sin(Age * 1.7f + _glancePhase) * 0.55f;
+                float nibble = MathF.Max(0f, MathF.Sin(Age * 2.6f + _glancePhase * 2f));
+                HeadPitch = nibble * nibble * nibble * nibble * 0.45f - 0.05f;
+            }
+        }
+
         protected override void Step(float dt)
         {
+            if (!_called)
+            {
+                _called = true;
+                Call(SoundBank.HyraxCalls, 0.75f);
+                Run.Effect(EffectKind.BurrowDirt, Position);
+            }
+            if (Threatened && !_alarmed && !_gone)
+            {
+                _alarmed = true;
+                Call(SoundBank.HyraxAlarm, 0.9f);
+            }
+            AnimateFace();
             if (_popTween != null)
             {
                 _popTween.Step(dt);
@@ -200,7 +267,7 @@ namespace HyraxDefender.Core
             {
                 // Alive and foraging: breathe, glance around, look nervous when hunted.
                 float speed = Threatened ? 3.2f : 1.4f;
-                YawOffset = MathF.Sin(Age * speed + _glancePhase) * (Threatened ? 0.6f : 0.35f);
+                YawOffset = MathF.Sin(Age * speed + _glancePhase) * (Threatened ? 0.3f : 0.18f);
                 BodyOffsetY = MathF.Abs(MathF.Sin(Age * (Threatened ? 14f : 6f))) * (Threatened ? 0.06f : 0.03f);
             }
             _exitTween?.Step(dt);
@@ -208,9 +275,13 @@ namespace HyraxDefender.Core
             {
                 int points = Run.Score.HyraxSaved();
                 Run.Raise(FeedbackKind.Saved, Position + Vec3.Up * 1.2f, points);
+                Call(SoundBank.HyraxHappy, 0.8f);
+                Run.Effect(EffectKind.SavedSparkles, Position + Vec3.Up * 0.8f);
+                Run.Effect(EffectKind.BurrowDirt, Position);
+                HeadPitch = -0.2f;
                 // Happy hop, then back into the burrow.
                 float from = BodyOffsetY;
-                _exitTween = new Tween(0.35f, t =>
+                _exitTween = new Tween(0.28f, t =>
                 {
                     float hop = 4f * t * (1f - t) * 0.45f;
                     BodyOffsetY = from + (-1f - from) * (t * t) + hop;
@@ -224,6 +295,8 @@ namespace HyraxDefender.Core
                 return;
             Run.Score.HyraxCaptured();
             Run.Raise(FeedbackKind.Captured, Position + Vec3.Up * 1.2f, 0);
+            Call(SoundBank.HyraxScream, 1f);
+            Run.Effect(EffectKind.CaptureDust, Position + Vec3.Up * 0.4f);
             _popTween = null;
             _exitTween = new Tween(0.25f, t =>
             {
@@ -238,6 +311,8 @@ namespace HyraxDefender.Core
                 return;
             int points = Run.Score.HyraxSpooked();
             Run.Raise(FeedbackKind.Spooked, Position + Vec3.Up * 1.2f, points);
+            Call(SoundBank.HyraxSnort, 1f);
+            Run.Effect(EffectKind.SpookPuff, Position + Vec3.Up * 0.7f);
             PunchScale(0.3f);
             _popTween = null;
             float from = BodyOffsetY;
@@ -282,6 +357,7 @@ namespace HyraxDefender.Core
         Vec3 _rushFrom;
         float _rushElapsed;
         float _gait;
+        bool _called;
         Tween _fleeTween;
 
         internal Predator(Run run, Species species, Vec3 position, Hyrax prey, bool willRush)
@@ -303,6 +379,13 @@ namespace HyraxDefender.Core
 
         protected override void Step(float dt)
         {
+            if (!_called)
+            {
+                _called = true;
+                Run.Sound(Run.PickSpeciesCall(Species), Position, 0.8f);
+                if (!Stats.Flies)
+                    Run.Effect(EffectKind.DustPuff, Position);
+            }
             if (State != Mode.Fleeing && _baseScale < 1f)
                 _baseScale = MathF.Min(1f, _baseScale + dt * 6f);
             switch (State)
@@ -380,6 +463,8 @@ namespace HyraxDefender.Core
             _prey.Resolved -= OnPreyResolved;
             _prey.Threatened = false;
             Run.Score.NotifyRush();
+            Run.Sound(Species == Species.Snake ? "snake_hiss" : Species == Species.Elephant ? "elephant_trumpet" : "roar",
+                Position, 1f, false, Species == Species.Snake ? 1.2f : 1f);
             Run.AddShake(0.25f);
             Run.AddFovKick(1f);
         }
@@ -417,7 +502,7 @@ namespace HyraxDefender.Core
                 away += Vec3.Up * 6f;
             Vec3 from = Position, to = Position + away;
             float startYaw = YawOffset;
-            _fleeTween = new Tween(0.55f, t =>
+            _fleeTween = new Tween(0.45f, t =>
             {
                 Position = Vec3.Lerp(from, to, t);
                 VisualOffsetY = 4f * t * (1f - t) * 1.2f; // startled leap
@@ -452,7 +537,7 @@ namespace HyraxDefender.Core
         readonly Hyrax _prey;
         readonly float _startHeight;
         float _fallSpeed;
-        bool _done;
+        bool _done, _whistled;
         Tween _breakTween;
 
         internal FallingRock(Run run, Vec3 position, Hyrax prey) : base(run, Species.FallingRock, position)
@@ -469,6 +554,11 @@ namespace HyraxDefender.Core
             {
                 _breakTween?.Step(dt);
                 return;
+            }
+            if (!_whistled)
+            {
+                _whistled = true;
+                Run.Sound("rock_fall", Position, 0.7f);
             }
             _fallSpeed += SpeciesCatalog.RockFallAcceleration * dt;
             Position = Position.WithY(Position.Y - _fallSpeed * dt);
@@ -492,6 +582,9 @@ namespace HyraxDefender.Core
             if (!_prey.Removed && _prey.IsVulnerable && (_prey.Position - Position).Flat.Length <= ImpactRadius)
                 _prey.Capture();
             Run.Raise(FeedbackKind.RockLanded, Position, 0);
+            Run.Sound("rock_crash", Position, 1f);
+            Run.Effect(EffectKind.RockDebris, Position);
+            Run.Effect(EffectKind.DustPuff, Position.WithY(0.2f));
             Run.AddShake(0.12f);
             BreakApart(0.12f);
         }

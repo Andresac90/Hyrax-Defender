@@ -43,6 +43,7 @@ namespace HyraxDefender
         Mesh _cylinderMesh;
         Material _markerMaterial;
         Material _podMaterial;
+        ParticleRenderer _particles;
 
         void Awake()
         {
@@ -74,11 +75,17 @@ namespace HyraxDefender
             }
             Session.SelectedStage = Run.Stage;
 
+            _particles = new GameObject("Particles").AddComponent<ParticleRenderer>();
             ApplyStageLook();
             BuildProps();
             Run.ActorSpawned += SpawnView;
             Run.ActorRemoved += RemoveView;
             Run.FeedbackRaised += OnFeedback;
+            Run.SoundPlayed += OnSound;
+            Run.EffectSpawned += OnEffect;
+            Run.Score.ReloadStateChanged += OnReloadState;
+            AudioDriver.Instance?.PlayMusic(SoundBank.LevelMusic, true);
+            AudioDriver.AddButtonSounds(hud.gameObject);
             hud.Bind(this);
             foreach (var actor in Run.Actors)
                 SpawnView(actor);
@@ -94,6 +101,19 @@ namespace HyraxDefender
             Run.ActorSpawned -= SpawnView;
             Run.ActorRemoved -= RemoveView;
             Run.FeedbackRaised -= OnFeedback;
+            Run.SoundPlayed -= OnSound;
+            Run.EffectSpawned -= OnEffect;
+            Run.Score.ReloadStateChanged -= OnReloadState;
+        }
+
+        static void OnSound(SoundEvent sound) => AudioDriver.Instance?.Play(sound);
+
+        void OnEffect(EffectEvent effect) => _particles.Spawn(effect);
+
+        static void OnReloadState(bool reloading)
+        {
+            if (reloading)
+                AudioDriver.Instance?.Play(SoundBank.Reload, 0.8f);
         }
 
         void Update()
@@ -118,6 +138,7 @@ namespace HyraxDefender
                 view.Sync();
             UpdateRockMarkers();
             hud.SetTrackProgress(Run.Progress);
+            AudioDriver.Instance?.SetMusicPitch(Run.InFinalStretch && Run.Score.RunActive ? 1.07f : 1f);
         }
 
         void PlaceCamera()
@@ -139,6 +160,8 @@ namespace HyraxDefender
             if (!shot.Fired)
             {
                 hud.DryFire();
+                if (Run.Score.RunActive && !Run.Score.Reloading)
+                    AudioDriver.Instance?.Play(SoundBank.DryFire, 0.7f);
                 return;
             }
             gunshotSound.pitch = Random.Range(0.92f, 1.08f);
@@ -155,6 +178,8 @@ namespace HyraxDefender
             var view = _prefabs.TryGetValue(actor.Species, out var prefab) && prefab != null
                 ? Instantiate(prefab, actors)
                 : CreatePodView();
+            if (actor.Kind == ActorKind.Predator || actor.Kind == ActorKind.Rock)
+                Toon.Apply(view.gameObject, 0.022f);
             view.Bind(actor);
             _views[actor] = view;
             if (actor is Core.FallingRock)
@@ -179,7 +204,8 @@ namespace HyraxDefender
             pod.transform.SetParent(root.transform, false);
             pod.transform.localScale = new Vector3(0.55f, 0.55f, 1.1f);
             var podRenderer = pod.GetComponent<MeshRenderer>();
-            podRenderer.sharedMaterial = _podMaterial ??= new Material(flashMaterial) { color = new Color(1f, 0.78f, 0.15f) };
+            podRenderer.sharedMaterial = _podMaterial ??= Toon.Material(new Color(1f, 0.78f, 0.15f), rim: 0.6f);
+            _podMaterial.SetColor("_EmissionColor", new Color(1.6f, 1.1f, 0.2f)); // HDR, so bloom makes it glow
             podRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var glow = root.AddComponent<Light>();
             glow.type = LightType.Point;
@@ -220,32 +246,44 @@ namespace HyraxDefender
             }
         }
 
-        void OnFeedback(Feedback feedback)
-        {
-            hud.ShowFeedback(feedback, viewCamera);
-            if (feedback.Kind == FeedbackKind.Bonus || feedback.Kind == FeedbackKind.ExtraLife)
-                SpawnBurst(feedback.Point.ToUnity(), new Color(1f, 0.8f, 0.15f), 22);
-            else if (feedback.Kind == FeedbackKind.Tagged || feedback.Kind == FeedbackKind.RushStopped)
-                SpawnBurst(feedback.Point.ToUnity(), new Color(1f, 0.85f, 0.3f), feedback.HasBonus ? 18 : 10);
-            else if (feedback.Kind == FeedbackKind.RockLanded)
-                SpawnBurst(feedback.Point.ToUnity(), new Color(0.6f, 0.55f, 0.5f), 8);
-            else if (feedback.Kind == FeedbackKind.Saved)
-                SpawnBurst(feedback.Point.ToUnity(), new Color(0.5f, 1f, 0.5f), 6);
-        }
+        // Particles and sounds for feedback come from the core (EffectSpawned, SoundPlayed).
+        void OnFeedback(Feedback feedback) => hud.ShowFeedback(feedback, viewCamera);
 
+        /// <summary>Sun, fill light, sky, fog and grading from the stage's light settings, plus toon ground and scenery.</summary>
         void ApplyStageLook()
         {
-            ground.sharedMaterial = new Material(groundMaterial) { color = Run.Stage.GroundColor.ToUnity() };
+            StageDef stage = Run.Stage;
+            ground.sharedMaterial = Toon.Material(Color.white, Toon.Texture(Textures.Ground(stage), 256), triplanar: true,
+                uvScale: Vector3.one * 0.25f, rim: 0f);
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+            {
+                if (root.transform == actors)
+                    continue;
+                // The giant cage frames and 10x fences wall off the view like scaffolding;
+                // the open habitat reads better.
+                foreach (var piece in root.GetComponentsInChildren<Transform>(true))
+                    if (piece.name.StartsWith("cage_bars") || (piece.name.StartsWith("fence_section") && piece.lossyScale.y >= 5f))
+                        piece.gameObject.SetActive(false);
+                Toon.Apply(root, 0.03f);
+            }
+            Light sun = null;
+            foreach (var light in FindObjectsByType<Light>())
+                if (light.type == LightType.Directional)
+                    sun = light;
+            StageLook.Apply(stage, sun, viewCamera);
         }
 
         void BuildProps()
         {
-            var material = new Material(propMaterial) { color = Run.Stage.PropColor.ToUnity() };
+            var material = Toon.Material(Color.white, Toon.Texture(Textures.Rock(Run.Stage), 128), triplanar: true,
+                uvScale: Vector3.one * 0.35f, outline: 0.03f, rim: 0.2f, flat: true);
+            // Chunky low-poly rocks: few-sided spheres and a tapered prism with flat facets.
+            Mesh[] meshes = { LowPoly.Sphere(7, 4), LowPoly.Sphere(6, 3), LowPoly.Prism(6, 0.32f, 0.5f) };
             foreach (var placement in Run.Props)
             {
                 var prop = new GameObject("Prop");
                 prop.transform.SetParent(props, false);
-                prop.AddComponent<MeshFilter>().sharedMesh = propMeshes[(int)placement.Shape];
+                prop.AddComponent<MeshFilter>().sharedMesh = meshes[(int)placement.Shape];
                 prop.AddComponent<MeshRenderer>().sharedMaterial = material;
                 prop.transform.localScale = placement.Scale.ToUnity();
                 prop.transform.localRotation = Quaternion.Euler(0f, placement.Yaw * Mathf.Rad2Deg, 0f);
@@ -288,39 +326,6 @@ namespace HyraxDefender
                 orb.localScale = Vector3.Lerp(startScale, startScale * 3f, t);
             }
             Destroy(flashLight.gameObject);
-        }
-
-        /// <summary>Little cubes flying out of an impact (no particle system needed).</summary>
-        void SpawnBurst(Vector3 at, Color color, int count)
-        {
-            var material = new Material(flashMaterial) { color = color };
-            for (int i = 0; i < count; i++)
-            {
-                var bit = new GameObject("Bit");
-                bit.transform.SetParent(transform);
-                bit.transform.position = at;
-                bit.transform.localScale = Vector3.one * Random.Range(0.08f, 0.16f);
-                bit.AddComponent<MeshFilter>().sharedMesh = propMeshes[0];
-                var bitRenderer = bit.AddComponent<MeshRenderer>();
-                bitRenderer.sharedMaterial = material;
-                bitRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                StartCoroutine(FlyBit(bit.transform, Random.onUnitSphere * Random.Range(3f, 6f) + Vector3.up * 3f));
-            }
-        }
-
-        static IEnumerator FlyBit(Transform bit, Vector3 velocity)
-        {
-            const float life = 0.5f;
-            Vector3 startScale = bit.localScale;
-            for (float age = 0f; age < life; age += Time.deltaTime)
-            {
-                velocity += Vector3.down * 14f * Time.deltaTime;
-                bit.position += velocity * Time.deltaTime;
-                bit.Rotate(400f * Time.deltaTime, 300f * Time.deltaTime, 0f);
-                bit.localScale = startScale * (1f - age / life);
-                yield return null;
-            }
-            Destroy(bit.gameObject);
         }
     }
 }

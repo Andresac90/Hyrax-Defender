@@ -30,7 +30,7 @@ namespace HyraxDefender.Core
     {
         public const int MaxLives = 3;
         public const int MaxAmmo = 8;
-        public const float ReloadTime = 0.6f;
+        public const float ReloadTime = 0.5f;
         /// <summary>Every Nth hyrax lost to a predator or rock costs a life.</summary>
         public const int CapturesPerLife = 3;
         public const int ComboPerMultiplier = 5;

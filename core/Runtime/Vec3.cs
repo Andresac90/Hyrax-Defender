@@ -71,5 +71,8 @@ namespace HyraxDefender.Core
     {
         public readonly float R, G, B;
         public Rgb(float r, float g, float b) { R = r; G = g; B = b; }
+        public static Rgb operator *(Rgb c, float k) => new Rgb(c.R * k, c.G * k, c.B * k);
+        public static Rgb Lerp(Rgb a, Rgb b, float t) =>
+            new Rgb(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t);
     }
 }
