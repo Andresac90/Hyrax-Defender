@@ -2,10 +2,7 @@ using System;
 
 namespace HyraxDefender.Core
 {
-    /// <summary>
-    /// 3D vector in core space: x = right, y = up, z = forward along the track (the same
-    /// axes as Unity). The Godot view flips z when it converts to and from Godot space.
-    /// </summary>
+    /// <summary>Core space is Unity's: x right, y up, z forward along the track. Godot flips z.</summary>
     public readonly struct Vec3 : IEquatable<Vec3>
     {
         public readonly float X, Y, Z;
@@ -75,10 +72,7 @@ namespace HyraxDefender.Core
         public static Rgb Lerp(Rgb a, Rgb b, float t) =>
             new Rgb(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t);
 
-        /// <summary>
-        /// Treats this colour as sRGB (as picked by eye) and converts it to linear light, for
-        /// vertex colours, which shaders use as they are.
-        /// </summary>
+        /// <summary>sRGB (picked by eye) to linear, for vertex colours that shaders use as they are.</summary>
         public Rgb ToLinear() => new Rgb(Linear(R), Linear(G), Linear(B));
 
         static float Linear(float c)

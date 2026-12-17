@@ -3,10 +3,7 @@ using UnityEngine;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// The model of one core actor. Copies the actor's position, facing and animation
-    /// values every frame; all behaviour lives in the shared core.
-    /// </summary>
+    /// <summary>The model of one core actor; it copies the actor's pose and animation values every frame.</summary>
     public class ActorView : MonoBehaviour
     {
         public Actor Actor { get; private set; }

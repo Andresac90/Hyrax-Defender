@@ -4,10 +4,7 @@ using HyraxDefender.Core;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Godot view of a run. The shared core (core/Runtime) plays the game; this node
-    /// draws it, plays sounds and effects, and passes mouse and keyboard input back.
-    /// </summary>
+    /// <summary>Godot view of a run: draws the core's game, plays its sounds and feeds input back.</summary>
     public partial class Level : Node3D
     {
         static readonly Dictionary<Species, string> Scenes = new Dictionary<Species, string>

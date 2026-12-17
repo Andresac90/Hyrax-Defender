@@ -2,11 +2,7 @@ using System;
 
 namespace HyraxDefender.Core
 {
-    /// <summary>
-    /// PCG32 random numbers. Same seed, same sequence, in every engine and on every
-    /// platform, which is what makes the encounter pattern of a stage identical in
-    /// Godot and Unity.
-    /// </summary>
+    /// <summary>PCG32: the same seed gives the same numbers on every engine and platform.</summary>
     public sealed class Rng
     {
         const ulong Multiplier = 6364136223846793005UL;

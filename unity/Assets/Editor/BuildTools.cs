@@ -6,11 +6,7 @@ using UnityEngine;
 
 namespace HyraxDefender.EditorTools
 {
-    /// <summary>
-    /// One-click builds into the Builds/ folder (ignored by git).
-    /// Menu: Tools > Hyrax Defender. Also callable from the command line with
-    /// -executeMethod HyraxDefender.EditorTools.BuildTools.BuildAll
-    /// </summary>
+    /// <summary>One-click builds into Builds/ (Tools > Hyrax Defender, or -executeMethod ...BuildTools.BuildAll).</summary>
     public static class BuildTools
     {
         const string ExeName = "HyraxDefender";

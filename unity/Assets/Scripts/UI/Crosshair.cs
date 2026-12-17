@@ -3,10 +3,7 @@ using UnityEngine.UI;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Aiming reticle drawn around this object's pivot. The HUD moves it to the mouse.
-    /// (Godot: Crosshair Control with _draw)
-    /// </summary>
+    /// <summary>Aiming reticle drawn around this object's pivot; the HUD moves it.</summary>
     public class Crosshair : MaskableGraphic
     {
         const float Radius = 18f;

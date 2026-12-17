@@ -5,12 +5,7 @@ using UnityEngine;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Plays every sound (same design as godot/scripts/core/AudioNode.cs): music cross-faded
-    /// between menu and level, the ambience loop, and pooled voices for the core's sound
-    /// events, with 3D voices for animals. Volumes come from the shared GameSettings.
-    /// Clips live in Assets/Resources/Audio.
-    /// </summary>
+    /// <summary>All sound: cross-faded music, ambience, pooled voices, 3D voices for animals (clips in Resources/Audio).</summary>
     public class AudioDriver : MonoBehaviour
     {
         public static AudioDriver Instance { get; private set; }

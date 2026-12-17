@@ -2,11 +2,7 @@ using UnityEngine;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Hyrax model (the shared hyrax.glb): the body scurries out of its rock crevice, backs into it and
-    /// shrinks when captured; the head glances and yawns, the eyes blink and the jaw opens
-    /// on every call, baring the two tusks. All values come from the core, like the Godot HyraxView.
-    /// </summary>
+    /// <summary>Hyrax model: scurries in and out of its crevice, glances, blinks and bares its fangs on every call.</summary>
     public class Hyrax : ActorView
     {
         [SerializeField] Transform body;

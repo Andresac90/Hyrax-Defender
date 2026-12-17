@@ -4,10 +4,7 @@ using HyraxDefender.Core;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// The game's art style: turns models (imported or built in code) into the toon look,
-    /// with soft two-tone shading, violet shadows, a rim light and dark outlines.
-    /// </summary>
+    /// <summary>The toon look: two-tone shading with cool shadows, a rim light and dark outlines.</summary>
     public static class Toon
     {
         static Shader _toon, _outline;
@@ -43,11 +40,7 @@ namespace HyraxDefender
             return material;
         }
 
-        /// <summary>
-        /// Uploads a core-built mesh (scenery). Core space has z flipped against Godot's,
-        /// and Godot's front faces wind the other way from Unity's, so the two cancel out
-        /// and the triangles are used as they are.
-        /// </summary>
+        /// <summary>Uploads a core mesh; Godot's flipped z and opposite winding cancel out, so triangles go in as they are.</summary>
         public static ArrayMesh Mesh(MeshData data)
         {
             int count = data.VertexCount;
@@ -89,10 +82,7 @@ namespace HyraxDefender
 
         static Shader _sky;
 
-        /// <summary>
-        /// Puffy cartoon clouds: bright (lit softly from within), outlined, and kept out of
-        /// the distance fog so they stay white instead of turning to mud.
-        /// </summary>
+        /// <summary>Puffy clouds, softly self-lit and kept out of the fog so they stay white.</summary>
         public static MeshInstance3D Clouds(MeshData data, float outline)
         {
             _sky ??= new Shader { Code = ToonShader.Code.Replace("cull_back;", "cull_back, fog_disabled;") };

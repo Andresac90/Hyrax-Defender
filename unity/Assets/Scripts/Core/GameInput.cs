@@ -3,13 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// The game's controls in one place (Godot: Project Settings > Input Map).
-    /// Player 1: mouse aim, left click shoots, right click / Space / R reloads.
-    /// Player 2: arrow keys or a gamepad stick aim, Enter / gamepad A or RT shoots,
-    ///           Right Shift / gamepad X reloads.
-    /// Either: E / gamepad Y blows the whistle, Esc pauses.
-    /// </summary>
+    /// <summary>All controls in one place. P1: mouse, click, right click/Space/R. P2: arrows or stick, Enter/A/RT, Right Shift/X. E/Y whistle.</summary>
     public static class GameInput
     {
         public static bool ShootPressed =>

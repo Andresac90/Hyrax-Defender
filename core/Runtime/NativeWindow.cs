@@ -3,13 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace HyraxDefender.Core
 {
-    /// <summary>
-    /// The little bit of native window control the live engine switch needs: find this
-    /// process's game window, read and set its frame, hide it, show it, and bring another
-    /// process's window to the front. Windows goes through user32, macOS through AppKit via
-    /// the Objective-C runtime. Other platforms, or Enabled = false (inside an editor),
-    /// make every call a no-op. Call only from the engine's main thread.
-    /// </summary>
+    /// <summary>Just enough native window control for the engine switch (user32 on Windows, AppKit on macOS; no-op elsewhere). Main thread only.</summary>
     public static class NativeWindow
     {
         /// <summary>Off inside an editor, so a test never hides the editor itself.</summary>
@@ -121,10 +115,7 @@ namespace HyraxDefender.Core
             catch (Exception e) { Fail("Show", e); }
         }
 
-        /// <summary>
-        /// Windows only: starts a program minimized and without taking focus, so a standby
-        /// boots behind the game. Returns false elsewhere or on failure (caller falls back).
-        /// </summary>
+        /// <summary>Windows only: starts a program minimized without focus. False elsewhere or on failure.</summary>
         public static bool LaunchInBackground(string exe, string arguments)
         {
             if (!Enabled || !IsWindows)

@@ -4,12 +4,7 @@ using HyraxDefender.Core;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Autoload that plays every sound: music (cross-faded between menu and level),
-    /// the ambience loop, and pooled players for the core's sound events, with 3D
-    /// players for animals so calls come from where the animal is.
-    /// Volumes come from the shared GameSettings.
-    /// </summary>
+    /// <summary>Autoload for all sound: cross-faded music, ambience, pooled voices, 3D voices for animals.</summary>
     public partial class AudioNode : Node
     {
         public static AudioNode Instance { get; private set; }

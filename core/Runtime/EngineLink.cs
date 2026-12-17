@@ -8,18 +8,9 @@ using System.Linq;
 namespace HyraxDefender.Core
 {
     /// <summary>
-    /// Live engine switch, like a remaster's "classic graphics" button. Both builds run at
-    /// once: the one on screen is Active, the other waits hidden in Standby with its
-    /// rendering throttled. On Tab the active build freezes, writes the run record (every
-    /// input with its step) for the standby, which replays it to the same moment in a few
-    /// milliseconds, takes the same window frame and acknowledges; the active build then
-    /// brings it to the front, hides itself and becomes the standby.
-    ///
-    /// Everything goes through small files in EngineSwitch.DataFolder:
-    ///   link_Godot.txt / link_Unity.txt   heartbeat: "pid handle role unix-ms", 4 times a second
-    ///   wake_X.txt                        order for X: window state, then the run record (or none)
-    ///   ack_X.txt                         X is on screen with the run
-    /// A standby quits on its own once the active build's heartbeat stops.
+    /// Live engine switch: both builds run, the hidden one in Standby. On Tab the active build writes the
+    /// run record, the standby replays it to the same moment, takes the window and acknowledges.
+    /// The builds talk through link_X (heartbeat), wake_X (order + run) and ack_X files in EngineSwitch.DataFolder.
     /// </summary>
     public sealed class EngineLink
     {
@@ -80,10 +71,7 @@ namespace HyraxDefender.Core
             CurrentRole = standby ? Role.Standby : Role.Active;
         }
 
-        /// <summary>
-        /// Call once when the game boots. canLaunch=false (editors) never starts the other
-        /// build; the switch then just reports that the other engine isn't running.
-        /// </summary>
+        /// <summary>Call once at boot. canLaunch=false (editors) never starts the other build.</summary>
         public static EngineLink Start(string engine, string executablePath, IEnumerable<string> args, bool canLaunch)
         {
             bool standby = args != null && args.Any(a => a == StandbyArgument);
@@ -164,11 +152,7 @@ namespace HyraxDefender.Core
             return null;
         }
 
-        /// <summary>
-        /// Hands the screen to the other build. run is the live run (null for the menu).
-        /// Returns null when the switch has started (freeze the game until State leaves
-        /// Waiting), or a message for the player.
-        /// </summary>
+        /// <summary>Hands the screen to the other build (run is null on the menu). Null means started; otherwise a message for the player.</summary>
         public string BeginSwitch(RunRecord run, bool fullscreen)
         {
             if (State == SwitchState.Waiting)
@@ -223,10 +207,7 @@ namespace HyraxDefender.Core
             return result;
         }
 
-        /// <summary>
-        /// The woken standby calls this once its scene is up with the run: it shows its
-        /// window and tells the old active build to step back.
-        /// </summary>
+        /// <summary>Called by the woken standby once its scene is up: shows its window and sends the old build back.</summary>
         public void Acknowledge()
         {
             CurrentRole = Role.Active;

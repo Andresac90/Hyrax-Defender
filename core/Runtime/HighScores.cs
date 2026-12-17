@@ -6,10 +6,7 @@ using System.Text;
 
 namespace HyraxDefender.Core
 {
-    /// <summary>
-    /// Local high-score board: top 5 per stage, saved as a small JSON file. Each engine
-    /// passes its own save folder.
-    /// </summary>
+    /// <summary>Top 5 scores per stage, saved as JSON in the folder each engine passes in.</summary>
     public sealed class HighScores
     {
         public const int MaxEntries = 5;

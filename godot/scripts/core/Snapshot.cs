@@ -2,10 +2,7 @@ using Godot;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Testing aid: "--snap file.png seconds" saves what the game draws after that many
-    /// seconds, then quits. Works without a visible screen (for art checks from scripts).
-    /// </summary>
+    /// <summary>"--snap file.png seconds" saves a picture after that many seconds, then quits (works headless).</summary>
     public partial class Snapshot : Node
     {
         string _path;

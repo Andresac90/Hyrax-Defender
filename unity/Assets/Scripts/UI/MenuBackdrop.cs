@@ -4,11 +4,7 @@ using UnityEngine;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// The title screen's live 3D scene: three hyraxes basking on a rock ledge, glancing,
-    /// blinking and now and then calling "awawa", under a slowly drifting camera.
-    /// Same layout as the backdrop in godot/scripts/ui/MainMenu.cs.
-    /// </summary>
+    /// <summary>Title screen backdrop: three hyraxes basking on a ledge under a slowly drifting camera.</summary>
     public class MenuBackdrop : MonoBehaviour
     {
         struct Animated

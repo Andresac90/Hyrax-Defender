@@ -3,12 +3,9 @@ using System.Collections.Generic;
 
 namespace HyraxDefender.Core
 {
-    // The NPC AI toolkit. Everything runs on the core's fixed steps and seeded dice, so
-    // Godot and Unity make the same decisions. Who uses what:
-    //   hyraxes   - StateMachine + HearingSensor
-    //   predators - behaviour tree (Bt*) + VisionSensor + NearMissSensor + NavGrid (A*) + PathFollower
-    //   eagles    - Flock (boids) when they come as a flock
-    //   F1        - DebugLine draws all of it over the level
+    // NPC AI toolkit, on the core's fixed steps and seeded dice so both engines decide alike.
+    // Hyraxes: StateMachine + HearingSensor. Predators: behaviour tree + vision/near-miss sensors + A* + PathFollower.
+    // Eagle flocks: Flock (boids). F1 draws it all through DebugLine.
 
     // ---- Finite state machine
 
@@ -204,10 +201,7 @@ namespace HyraxDefender.Core
         public Obstacle(Vec3 center, float radius) { Center = center.WithY(0f); Radius = radius; }
     }
 
-    /// <summary>
-    /// A* on a grid laid over start and goal: 8-way moves, octile heuristic, cells inside an
-    /// obstacle (grown by the walker's radius) blocked. The cell path is then string-pulled.
-    /// </summary>
+    /// <summary>A* on a grid over start and goal (8-way, octile heuristic, obstacles grown by the walker), then string-pulled.</summary>
     public static class NavGrid
     {
         const float Cell = 0.8f;

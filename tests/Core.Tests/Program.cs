@@ -4,12 +4,7 @@ using System.IO;
 
 namespace HyraxDefender.Core.Tests
 {
-    /// <summary>
-    /// Plain .NET checks for the shared core (no engine needed):
-    ///   dotnet run --project tests/Core.Tests
-    /// Prints the replay digest for each stage; the Godot and Unity builds print the same
-    /// lines when started with --replay.
-    /// </summary>
+    /// <summary>Plain .NET checks for the shared core: dotnet run --project tests/Core.Tests</summary>
     static class Program
     {
         static int _failures;

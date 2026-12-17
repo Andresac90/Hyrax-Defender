@@ -5,12 +5,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Lights a scene from the stage's look (core StageDef), using what URP does well:
-    /// soft cascaded sun shadows, a cool fill light, a procedural sky with a sun disc,
-    /// tri-colour ambient, distance fog and a post stack (ACES, bloom, colour grading,
-    /// vignette, SSAO from the renderer). Mirrors Level.ApplyStageLook in the Godot build.
-    /// </summary>
+    /// <summary>Lights a level from its StageDef: sun, fill, sky, ambient, fog and the post stack. Mirrors the Godot build.</summary>
     public static class StageLook
     {
         public static void Apply(StageDef stage, Light sun, Camera camera, float fogScale = 1f)

@@ -4,11 +4,7 @@ using HyraxDefender.Core;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Draws the core's particle bursts (sparks, dust, feathers, debris, stars). The core
-    /// simulates every particle; this only turns them into MultiMesh instances: camera-facing
-    /// quads for most looks, small lit tumbling cubes for debris.
-    /// </summary>
+    /// <summary>Draws the core's particle bursts as MultiMesh quads (or tumbling cubes for debris).</summary>
     public partial class ParticleRenderer : Node3D
     {
         sealed class Live

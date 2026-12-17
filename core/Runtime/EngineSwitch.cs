@@ -6,10 +6,7 @@ using System.Text;
 
 namespace HyraxDefender.Core
 {
-    /// <summary>
-    /// Stage, seed and every input of a run, stamped with the simulation step it happened
-    /// on. Replaying it rebuilds the exact same run, in any engine.
-    /// </summary>
+    /// <summary>Stage, seed and every input with its simulation step: replaying it rebuilds the same run in any engine.</summary>
     public sealed class RunRecord
     {
         public enum InputKind { Fire, Reload, Whistle }
@@ -112,11 +109,7 @@ namespace HyraxDefender.Core
         }
     }
 
-    /// <summary>
-    /// Where the Godot and Unity builds meet. Both ship side by side:
-    ///   HyraxDefender/Godot/...   and   HyraxDefender/Unity/...
-    /// and share a data folder for high scores and the live engine link (see EngineLink).
-    /// </summary>
+    /// <summary>Where the side-by-side Godot/ and Unity/ builds meet: shared data folder for scores, settings and the link.</summary>
     public static class EngineSwitch
     {
         public const string Godot = "Godot";

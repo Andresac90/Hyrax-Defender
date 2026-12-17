@@ -24,9 +24,35 @@ choreographed peaks, skill that shows up in the score, and rewards worth aiming 
 - **Set pieces:** a **STAMPEDE!** wave at a third and two thirds of each stage
   (3, then 4 hyraxes at once, each with a threat), and a **FINAL STRETCH!** push in the
   last 20 seconds.
-- **Golden acacia pods** arc across the view every 16-24 s: shoot one for **+1 life**
-  (or +500 x multiplier when lives are full) and an instant reload.
+- **Random rewards** arc across the view every 7-11 s (shoot to collect): golden pod
+  (+1 life and a reload; +500 at full lives) 35%, marula (+750) 25%, water gourd
+  (6 s of bottomless pellets) 25%, and the whistle 15%, a power-up stored in the
+  inventory (max 2) that sends every hyrax to safety when you press E / gamepad Y.
 - **Results** add a letter **RANK** (S/A/B/C/D) from saves, accuracy and lives left.
+
+## Two players, three levels
+
+- **Local co-op:** player 1 aims with the mouse (click shoots; right click, Space or R
+  reloads); player 2 uses the arrow keys or a gamepad stick (Enter / A / RT shoots,
+  Right Shift / X reloads). Each has 8 pellets; score and lives are shared. Options
+  switches between one and two players.
+- **Levels:** Easy (Canyon), Medium (Scrubland) and Hard (Rocky Outcrop), each its own
+  Unity scene. Clearing a level unlocks the next; unlocks and options are saved.
+- **Scenes (Unity):** MainMenu, Instructions, Options, Level_Easy, Level_Medium,
+  Level_Hard and GameOver.
+
+## NPC AI
+
+All in `core/Runtime/AI.cs` and `Actors.cs`; press **F1** in a level to see it drawn.
+
+- **Hyraxes** run a finite state machine (Emerging, Foraging, Alarmed, Safe, Caught,
+  Spooked) and hear predators and each other's alarm calls (`HearingSensor`).
+- **Predators** run a behaviour tree: Evade (a near-miss sensor and a dodge roll),
+  Give up, Rush, Chase (a vision cone) and Search. Ground predators walk an **A\*** path
+  around the boulders with a `PathFollower`.
+- **Eagle flocks** steer with boids (separation, alignment, cohesion, seek).
+- **PCG and randomness:** encounters, boulders, scenery and rewards come from seeded,
+  weighted rolls, so a level plays the same way every run.
 
 ## Repository layout
 

@@ -7,12 +7,7 @@ using UnityEngine;
 
 namespace HyraxDefender.EditorTools
 {
-    /// <summary>
-    /// Makes the game's scenes and puts them in the build, in order:
-    /// MainMenu, Instructions, Options, Level_Easy, Level_Medium, Level_Hard, GameOver.
-    /// The three level scenes are copies of Level.unity, each set to its own stage.
-    /// Menu: Tools > Hyrax Defender > Set Up Scenes (also runs before every build).
-    /// </summary>
+    /// <summary>Creates the menu, instructions, options, three level and game over scenes and the build order. Runs before every build.</summary>
     public static class SceneSetup
     {
         const string Folder = "Assets/Scenes";

@@ -8,11 +8,8 @@ using UnityEngine.SceneManagement;
 namespace HyraxDefender
 {
     /// <summary>
-    /// Testing and capture aid, works without a visible screen:
-    ///   --snap file.png seconds   picture of the screen after that many seconds, then quit
-    ///   --record folder seconds   every frame at 60 fps into folder/ (for the trailer), then quit
-    ///   --scene Name              open that scene first (Options, Instructions...)
-    ///   --aidebug                 show the AI debug view
+    /// Capture aid, works headless: --snap file.png seconds, --record folder seconds (60 fps frames),
+    /// --scene Name, --aidebug.
     /// </summary>
     public class Snapshot : MonoBehaviour
     {

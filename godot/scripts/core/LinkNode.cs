@@ -5,11 +5,7 @@ using HyraxDefender.Core;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Autoload that keeps this build linked to the Unity build (see core EngineLink): it
-    /// throttles and hides the game while it is the standby, wakes it with the run when
-    /// Unity hands over, and hands over to Unity on Tab.
-    /// </summary>
+    /// <summary>Autoload linking this build to the Unity build (see EngineLink): hides while standby, wakes with the run, hands over on Tab.</summary>
     public partial class LinkNode : Node
     {
         public static LinkNode Instance { get; private set; }

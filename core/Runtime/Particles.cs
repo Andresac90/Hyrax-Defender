@@ -2,12 +2,7 @@ using System;
 
 namespace HyraxDefender.Core
 {
-    /// <summary>
-    /// One particle burst, simulated here so it moves the same in every engine. Views
-    /// step it each frame and draw each live particle at Position with SizeOf, ColorOf,
-    /// AlphaOf and RotationOf (billboards) or SpinAxis/RotationOf (chunks).
-    /// Purely cosmetic: it never touches the run.
-    /// </summary>
+    /// <summary>One particle burst, simulated in the core so it moves the same in every engine. Cosmetic only.</summary>
     public sealed class ParticleBurst
     {
         public readonly EffectSpec Spec;

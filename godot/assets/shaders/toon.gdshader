@@ -51,10 +51,16 @@ void fragment() {
 }
 
 void light() {
-	float ndl = dot(NORMAL, LIGHT);
-	float lit = smoothstep(0.0, band_softness, ndl) * smoothstep(0.2, 0.6, ATTENUATION);
-	vec3 shade = mix(shadow_tint.rgb * shadow_light, vec3(1.0), lit);
-	DIFFUSE_LIGHT += LIGHT_COLOR * shade / PI;
-	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	DIFFUSE_LIGHT += LIGHT_COLOR * rim * rim_strength * lit / PI;
+	if (!LIGHT_IS_DIRECTIONAL) {
+		// Point lights fade with distance; the banded shadow fill is only for the sun (else it lights whole screen tiles).
+		DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * max(dot(NORMAL, LIGHT), 0.0) / PI;
+	} else {
+		float ndl = dot(NORMAL, LIGHT);
+		float lit = smoothstep(0.0, band_softness, ndl) * smoothstep(0.2, 0.6, ATTENUATION);
+		vec3 shade = mix(shadow_tint.rgb * shadow_light, vec3(1.0), lit);
+		DIFFUSE_LIGHT += LIGHT_COLOR * shade / PI;
+		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		DIFFUSE_LIGHT += LIGHT_COLOR * rim * rim_strength * lit / PI;
+	}
 }
+

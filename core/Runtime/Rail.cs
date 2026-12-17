@@ -11,10 +11,7 @@ namespace HyraxDefender.Core
         public Vec3 Right => Vec3.Cross(Up, Forward);
     }
 
-    /// <summary>
-    /// The camera track: cubic Bézier segments, baked into short straight pieces so the
-    /// camera moves at constant speed.
-    /// </summary>
+    /// <summary>The camera track: Bézier segments baked into short straight pieces for constant speed.</summary>
     public sealed class Rail
     {
         public readonly struct Point

@@ -3,11 +3,7 @@ using UnityEngine;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// The game's art style: turns models (imported or built in code) into the toon look,
-    /// with soft two-tone shading, violet shadows, a rim light and dark outlines.
-    /// Same rules as godot/scripts/core/Toon.cs.
-    /// </summary>
+    /// <summary>The toon look: two-tone shading with cool shadows, a rim light and dark outlines (same rules as Godot).</summary>
     public static class Toon
     {
         static Shader _shader;

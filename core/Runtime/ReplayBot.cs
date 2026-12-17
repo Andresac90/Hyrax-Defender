@@ -2,21 +2,13 @@ using System;
 
 namespace HyraxDefender.Core
 {
-    /// <summary>
-    /// A scripted player used to prove that the Godot build, the Unity build and the
-    /// plain .NET tests all run the exact same game. Each step it either reloads or names
-    /// a point to shoot at; the caller turns that point into a shot (the engines go
-    /// through their own camera and screen maths to do it).
-    /// </summary>
+    /// <summary>A scripted player that proves Godot, Unity and the tests run the exact same game.</summary>
     public static class ReplayBot
     {
         /// <summary>Shoot at most once every this many steps (about 3 shots a second).</summary>
         public const int StepsBetweenShots = 20;
 
-        /// <summary>
-        /// What the bot does this step. Returns true and sets <paramref name="target"/> to
-        /// shoot; returns false otherwise (it may have reloaded instead).
-        /// </summary>
+        /// <summary>Returns true with a point to shoot at, or false (it may have reloaded instead).</summary>
         public static bool Decide(Run run, out Vec3 target)
         {
             target = Vec3.Zero;

@@ -3,11 +3,7 @@ using UnityEngine;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Few-sided meshes for chunky low-poly rocks, matching Godot's SphereMesh and
-    /// CylinderMesh with the same segment counts (radius 0.5, height 1, centred).
-    /// Every triangle has its own vertices, so facets shade flat.
-    /// </summary>
+    /// <summary>Flat-shaded few-sided meshes matching Godot's SphereMesh and CylinderMesh.</summary>
     public static class LowPoly
     {
         public static Mesh Sphere(int segments, int rings)

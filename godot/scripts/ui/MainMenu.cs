@@ -4,10 +4,7 @@ using HyraxDefender.Core;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Title screen: a live 3D scene of hyraxes basking on a rock behind the menu, stage
-    /// select, How to Play, Options (volumes, screen shake) and the engine switch.
-    /// </summary>
+    /// <summary>Title screen over a live 3D scene of basking hyraxes: stages, How to Play, Options and the engine switch.</summary>
     public partial class MainMenu : Control
     {
         Label _toast;
@@ -213,7 +210,7 @@ namespace HyraxDefender
                 AmbientLightSource = Godot.Environment.AmbientSource.Sky,
                 TonemapMode = Godot.Environment.ToneMapper.Aces,
                 TonemapWhite = 6f,
-                TonemapExposure = 0.92f,
+                TonemapExposure = 0.75f,
                 AmbientLightEnergy = look.AmbientEnergy,
                 SsaoEnabled = true,
                 SsilEnabled = true,

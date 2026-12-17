@@ -2,11 +2,7 @@ using System;
 
 namespace HyraxDefender.Core
 {
-    /// <summary>
-    /// Procedural textures, generated once and shared by both engines (so the ground,
-    /// rocks and particles look the same everywhere). Pixels are RGBA8, sRGB, rows from
-    /// the top, and every texture tiles.
-    /// </summary>
+    /// <summary>Procedural tiling textures (RGBA8, sRGB, rows from the top) shared by both engines.</summary>
     public static class Textures
     {
         /// <summary>Ground: clean, soft patches of the stage colour (a painted look, no noise).</summary>

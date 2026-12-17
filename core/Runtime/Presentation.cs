@@ -29,10 +29,7 @@ namespace HyraxDefender.Core
     /// <summary>How a particle looks: views map each to their own particle material.</summary>
     public enum ParticleLook { Spark, Puff, Chunk, Feather, Star }
 
-    /// <summary>
-    /// One particle burst, described once for both engines: views build an emitter from
-    /// these numbers, so the effects match.
-    /// </summary>
+    /// <summary>One particle burst described once, so both engines build matching emitters.</summary>
     public sealed class EffectSpec
     {
         public int Count = 12;
@@ -141,10 +138,7 @@ namespace HyraxDefender.Core
         public EffectEvent(EffectKind kind, Vec3 point) { Kind = kind; Point = point; }
     }
 
-    /// <summary>
-    /// Which sound files make up each kind of sound. Variants are picked by the run's
-    /// cosmetic random generator, never the gameplay one, so audio can't change a run.
-    /// </summary>
+    /// <summary>Sound files per kind of sound; variants use the cosmetic random stream so audio never changes a run.</summary>
     public static class SoundBank
     {
         public static readonly string[] HyraxCalls =

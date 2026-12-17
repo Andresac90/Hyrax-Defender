@@ -2,11 +2,7 @@ using System;
 
 namespace HyraxDefender.Core
 {
-    /// <summary>
-    /// Anything in play: a hyrax, a predator or a falling rock. The core moves and
-    /// animates it; a view only copies these values onto its model every frame, so the
-    /// animation is identical in every engine.
-    /// </summary>
+    /// <summary>Anything in play. The core moves and animates it; views only copy the values, so every engine matches.</summary>
     public abstract class Actor
     {
         public int Id { get; internal set; }
@@ -28,10 +24,7 @@ namespace HyraxDefender.Core
         public float Pitch { get; protected set; }
         /// <summary>Turn on top of Facing, in radians, clockwise seen from above (slither, spin, glances).</summary>
         public float YawOffset { get; protected set; }
-        /// <summary>
-        /// Hyrax only: 0 = out in the open, -1 = all the way back inside its rock crevice,
-        /// above 0 = hopping. Rock hyraxes don't dig; they scurry back into cracks between rocks.
-        /// </summary>
+        /// <summary>Hyrax only: 0 = out, -1 = back in its rock crevice, above 0 = hopping (hyraxes hide in cracks, they don't dig).</summary>
         public float BodyOffsetY { get; protected set; }
         /// <summary>Hyrax only, for views: how far the body has backed into its crevice, in metres.</summary>
         public float HideBack => MathF.Max(0f, -BodyOffsetY) * 1.25f;
@@ -162,11 +155,8 @@ namespace HyraxDefender.Core
     }
 
     /// <summary>
-    /// A rock hyrax that pops out of its rock crevice to forage, then darts back to safety.
-    /// Never shoot it: a stray flash-pellet spooks it and breaks the combo.
-    /// Its behaviour is a finite state machine:
-    ///   Emerging -> Foraging <-> Alarmed (a sentry: hears a predator, or a neighbour's alarm call)
-    ///   Foraging/Alarmed -> Safe (time's up, or the whistle) | Caught | Spooked.
+    /// A rock hyrax to protect, run by a state machine:
+    /// Emerging, then Foraging and Alarmed (back and forth), then Safe (time's up or whistle), Caught or Spooked (shot).
     /// </summary>
     public sealed class Hyrax : Actor
     {
@@ -196,10 +186,7 @@ namespace HyraxDefender.Core
         public float TongueOut { get; private set; }
         /// <summary>Ear flick, radians; views tilt each ear by this, mirrored.</summary>
         public float EarFlick { get; private set; }
-        /// <summary>
-        /// Squash and stretch for the body: height scale (1 = rest). Views keep the volume
-        /// by scaling width and depth by 1/sqrt(Squash). Purely cosmetic.
-        /// </summary>
+        /// <summary>Squash and stretch (1 = rest); views keep the volume by scaling width and depth by 1/sqrt(Squash).</summary>
         public float Squash { get; private set; } = 1f;
 
         // ---- Look variety, for views only (the hit shape never changes) ----
@@ -504,12 +491,7 @@ namespace HyraxDefender.Core
         }
     }
 
-    /// <summary>
-    /// A predator that hunts a hyrax. Its decisions come from a behaviour tree, fed by its
-    /// sensors (vision cone, near-miss feel); ground predators walk an A* path around rocks,
-    /// birds in a flock steer with boids rules. Tag it and it flees. Some break off and rush
-    /// the screen instead: tag them before RushTimeLimit runs out or the team loses a life.
-    /// </summary>
+    /// <summary>A predator hunting a hyrax: a behaviour tree fed by its sensors decides; tag it and it flees.</summary>
     public sealed class Predator : Actor
     {
         public enum Mode { Stalking, Rushing, Fleeing }
@@ -543,12 +525,8 @@ namespace HyraxDefender.Core
 
         static readonly Action<Predator, string> Mark = (p, leaf) => p.Brain = leaf;
         /// <summary>
-        /// The decision tree, shared by every predator (checked top to bottom each step):
-        ///   Evade    - a pellet just whizzed past: dodge sideways (if the dice say so)
-        ///   Give up  - the prey is safe in its rocks: retreat
-        ///   Rush     - close enough and bold: lunge at the players
-        ///   Chase    - prey in sight: path-follow (ground) or flock/seek (birds) to it
-        ///   Search   - lost sight: go to where it was last seen
+        /// Shared decision tree, checked top to bottom each step: Evade (near miss) > Give up (prey safe)
+        /// > Rush (lunge at the players) > Chase (A* walk, or flock/seek for birds) > Search (last seen point).
         /// </summary>
         static readonly BtNode<Predator> Tree = new BtSelector<Predator>("Root",
             new BtSequence<Predator>("Evade",
@@ -917,11 +895,7 @@ namespace HyraxDefender.Core
         }
     }
 
-    /// <summary>
-    /// A random reward tossed across the view: golden pod (life), marula fruit (points),
-    /// water gourd (bottomless ammo) or alarm whistle (power-up for the inventory).
-    /// Shoot it to collect. Which one appears is rolled with weighted probabilities.
-    /// </summary>
+    /// <summary>A random reward tossed across the view (pod, marula, water gourd or whistle); shoot it to collect.</summary>
     public sealed class Pickup : Actor
     {
         const float Gravity = 6f;

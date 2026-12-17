@@ -6,11 +6,7 @@ using UnityEngine.SceneManagement;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Keeps this build linked to the Godot build (see core EngineLink): it throttles and
-    /// hides the game while it is the standby, wakes it with the run when Godot hands over,
-    /// and hands over to Godot on Tab. Created before the first scene and kept alive.
-    /// </summary>
+    /// <summary>Links this build to the Godot build (see EngineLink): hides while standby, wakes with the run, hands over on Tab.</summary>
     public class LinkDriver : MonoBehaviour
     {
         const string MainMenuScene = "MainMenu";

@@ -3,12 +3,7 @@ using System.Collections.Generic;
 
 namespace HyraxDefender.Core
 {
-    /// <summary>
-    /// A plain triangle mesh with per-vertex colours, built by the core so both engines
-    /// draw exactly the same scenery. Core space; triangles wind clockwise seen from
-    /// outside in core space (Unity's front faces; Godot's z flip and opposite front-face
-    /// rule cancel out, so it uses them as they are too).
-    /// </summary>
+    /// <summary>Triangle mesh with vertex colours, built in core space so both engines draw the same scenery.</summary>
     public sealed class MeshData
     {
         public readonly List<Vec3> Positions = new List<Vec3>();
@@ -18,10 +13,7 @@ namespace HyraxDefender.Core
 
         public int VertexCount => Positions.Count;
 
-        /// <summary>
-        /// A squashed low-poly ball, flat-shaded like every other prop in the game: each facet
-        /// gets its own vertices, normal and colour (sampled at the facet's middle).
-        /// </summary>
+        /// <summary>A squashed low-poly ball; every facet gets its own vertices, so it shades flat.</summary>
         public void Ball(Vec3 center, Vec3 radius, int segments, int rings, Func<Vec3, Rgb> color)
         {
             var grid = new Vec3[rings + 1, segments + 1];
@@ -101,10 +93,7 @@ namespace HyraxDefender.Core
         }
     }
 
-    /// <summary>
-    /// The low-poly dressing on top of the gameplay props: tufts of grass, flower patches,
-    /// round bushes and puffy clouds. Its own random stream, so it never changes a run.
-    /// </summary>
+    /// <summary>Grass, flowers, bushes and clouds, from their own random stream so they never change a run.</summary>
     public static class Decor
     {
         static readonly Rgb[] Petals =

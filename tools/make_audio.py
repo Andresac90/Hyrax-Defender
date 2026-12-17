@@ -1,17 +1,8 @@
 #!/usr/bin/env python3
 """
-Synthesizes every sound and music track in Hyrax Defender, so the audio is
-original, license-free and identical in both engines.
-
-Rock hyrax calls follow the species' real repertoire (wail, chuck, snort,
-squeak and tweet, plus alarm shrieks): the "wa-wa" wail is a harmonic call whose
-vowel opens from "w" to "a", with the slight harshness of the real thing.
-
-The hyrax calls made here are placeholders: tools/make_hyrax_calls.py replaces them
-with clips cut from real rock hyrax recordings. Run both, in this order:
-      python3 tools/make_audio.py && python3 tools/make_hyrax_calls.py
-Writes WAV files (16-bit) to godot/assets/audio/game/ and unity/Assets/Resources/Audio/.
-Needs numpy and scipy.
+Synthesizes the game's original sound effects and music (16-bit WAVs) into
+godot/assets/audio/game/ and unity/Assets/Resources/Audio/. Needs numpy and scipy.
+Its hyrax calls are placeholders: run make_hyrax_calls.py afterwards for the real ones.
 """
 import os
 import wave

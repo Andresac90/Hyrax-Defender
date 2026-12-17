@@ -5,11 +5,7 @@ using UnityEngine.Rendering;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Draws the core's particle bursts (sparks, dust, feathers, debris, stars), like
-    /// godot/scripts/game/ParticleRenderer.cs. The core simulates every particle; this
-    /// rebuilds one mesh per burst each frame: camera-facing quads, or toon cubes for debris.
-    /// </summary>
+    /// <summary>Draws the core's particle bursts: camera-facing quads, or toon cubes for debris.</summary>
     public class ParticleRenderer : MonoBehaviour
     {
         sealed class Live

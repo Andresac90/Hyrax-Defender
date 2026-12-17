@@ -6,10 +6,7 @@ using Pose = HyraxDefender.Core.Pose;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Unity view of a run. The shared core (core/Runtime) plays the game; this class
-    /// draws it, plays sounds and effects, and passes mouse and keyboard input back.
-    /// </summary>
+    /// <summary>Unity view of a run: draws the core's game, plays its sounds and feeds input back.</summary>
     public class Level : MonoBehaviour
     {
         [Tooltip("Stage this level scene plays (canyon, scrubland, rocky_outcrop).")]
@@ -132,10 +129,7 @@ namespace HyraxDefender
             ScreenKit.Load(Session.GameOverScene);
         }
 
-        /// <summary>
-        /// A warm point light riding ahead of the camera, lighting the patch of ground where the
-        /// hyraxes come out (the sun is the directional light, the sky is the ambient light).
-        /// </summary>
+        /// <summary>A warm point light riding ahead of the camera, over the ground where hyraxes come out.</summary>
         void AddTrailLight()
         {
             _trailLight = new GameObject("TrailLight").AddComponent<Light>();

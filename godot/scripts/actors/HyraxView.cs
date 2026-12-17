@@ -2,11 +2,7 @@ using Godot;
 
 namespace HyraxDefender
 {
-    /// <summary>
-    /// Hyrax model: the body scurries out of its rock crevice, backs into it again and shrinks when captured;
-    /// the head glances and nibbles, the eyes blink and the jaw opens on every call,
-    /// baring the two tusks. All values come from the core.
-    /// </summary>
+    /// <summary>Hyrax model: scurries in and out of its crevice, glances, blinks and bares its fangs on every call.</summary>
     public partial class HyraxView : ActorView
     {
         Node3D _body, _head, _jaw, _eyeL, _eyeR, _earL, _earR, _tongue;

@@ -4,10 +4,7 @@ using System.IO;
 
 namespace HyraxDefender.Core
 {
-    /// <summary>
-    /// Player options, saved next to the high scores so both engines share them (change
-    /// the music volume in Godot and Unity has it too after a switch).
-    /// </summary>
+    /// <summary>Player options, saved next to the high scores so both engines share them.</summary>
     public static class GameSettings
     {
         public static float MusicVolume = 0.7f;
@@ -96,10 +93,7 @@ namespace HyraxDefender.Core
         public static float ToDecibels(float volume) => volume <= 0.001f ? -80f : 20f * MathF.Log10(volume);
     }
 
-    /// <summary>
-    /// Level progression: Easy (Canyon) is open from the start; clearing Easy unlocks Medium
-    /// (Scrubland), clearing Medium unlocks Hard (Rocky Outcrop). Saved with the settings.
-    /// </summary>
+    /// <summary>Easy is open from the start; clearing a level unlocks the next. Saved with the settings.</summary>
     public static class Progression
     {
         public static readonly StageDef[] Order = { Stages.Canyon, Stages.Scrubland, Stages.RockyOutcrop };

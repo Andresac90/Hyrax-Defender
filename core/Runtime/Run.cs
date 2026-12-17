@@ -52,12 +52,7 @@ namespace HyraxDefender.Core
         string Suffix => HasBonus ? "\n" + Label : "";
     }
 
-    /// <summary>
-    /// One play-through of a stage: the whole game simulation. Views call Update every
-    /// frame, forward Fire and Reload, and draw RenderCamera, Actors and Props. The
-    /// simulation runs in fixed 1/60 s steps, so a given stage, seed and input give the
-    /// same run in every engine, which is also how a run moves between engines.
-    /// </summary>
+    /// <summary>One play-through of a stage: the whole simulation, in fixed 1/60 s steps so it replays identically anywhere.</summary>
     public sealed class Run
     {
         public const float StepSeconds = 1f / 60f;
@@ -182,10 +177,7 @@ namespace HyraxDefender.Core
             _nextPodTime = _rng.Range(PodFirstMin, PodFirstMax);
         }
 
-        /// <summary>
-        /// Rebuilds a run from its record (fast-forwarding every step and input) so it can
-        /// continue live. Used when the player switches engines mid-run.
-        /// </summary>
+        /// <summary>Rebuilds a run from its record so it continues live (switching engines mid-run).</summary>
         public static Run Resume(RunRecord record, HighScores highScores)
         {
             var stage = Stages.ById(record.StageId) ?? Stages.Canyon;
@@ -300,10 +292,7 @@ namespace HyraxDefender.Core
             Score.StartReload(Elapsed, player);
         }
 
-        /// <summary>
-        /// Power-up from the inventory: the alarm whistle. Every hyrax in the open dives into
-        /// its rocks (counts as saved) and every hunting predator bolts. False if none held.
-        /// </summary>
+        /// <summary>The whistle power-up: every hyrax in the open dives to safety and hunting predators bolt. False if none held.</summary>
         public bool UseWhistle()
         {
             if (!Score.TryUseWhistle())
@@ -399,10 +388,7 @@ namespace HyraxDefender.Core
 
         internal void Effect(EffectKind kind, Vec3 point) => EffectSpawned?.Invoke(new EffectEvent(kind, point));
 
-        /// <summary>
-        /// Scores a tagged threat with its skill bonuses (quick draw, bullseye, close call,
-        /// double), then the combo multiplier, and raises the feedback.
-        /// </summary>
+        /// <summary>Scores a tag: base points, skill bonuses (quick, bullseye, close call, double), then the multiplier.</summary>
         internal int AwardTag(Actor actor, int basePoints, float aim, bool closeCall, Vec3 point, FeedbackKind kind)
         {
             int halves = 2; // base points in half-steps, so +50% bonuses stay whole numbers
@@ -579,10 +565,7 @@ namespace HyraxDefender.Core
             _nextEncounterTime = MathF.Max(_nextEncounterTime, Elapsed + 1.6f + count * 0.3f);
         }
 
-        /// <summary>
-        /// A random reward arcing across the view from one side. Which one is a weighted
-        /// roll: golden pod 35%, marula 25%, water gourd 25%, whistle 15%.
-        /// </summary>
+        /// <summary>Tosses a random reward: golden pod 35%, marula 25%, water gourd 25%, whistle 15%.</summary>
         void TossPod()
         {
             var reward = (PickupKind)Math.Max(0, _rng.Weighted(0.35f, 0.25f, 0.25f, 0.15f));
@@ -668,10 +651,7 @@ namespace HyraxDefender.Core
             return spot;
         }
 
-        /// <summary>
-        /// Lines for the AI debug view: A* paths (cyan), vision cones (yellow), hearing
-        /// ranges (green), flock links (pink) and dodges (red). Views draw them on top.
-        /// </summary>
+        /// <summary>AI debug view lines: paths cyan, vision yellow, hearing green, flock pink, dodges red.</summary>
         public void CollectDebugLines(List<DebugLine> lines)
         {
             lines.Clear();
