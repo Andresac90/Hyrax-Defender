@@ -73,7 +73,7 @@ namespace HyraxDefender.Core
                 $"FINAL SCORE:  {r.FinalScore}",
                 r.Rank == 0 ? "NEW HIGH SCORE!"
                     : r.Rank > 0 ? $"#{r.Rank + 1} on the board   (best {r.Best})"
-                    : $"Best:  {r.Best}",
+                    : r.Best > 0 ? $"Best:  {r.Best}" : "",
             };
             if (r.Players == 2)
                 lines.Insert(3, $"P1: {r.PlayerPoints[0]} pts, {Percent(r.PlayerAccuracy[0])} hits    P2: {r.PlayerPoints[1]} pts, {Percent(r.PlayerAccuracy[1])} hits");

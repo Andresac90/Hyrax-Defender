@@ -54,6 +54,8 @@ namespace HyraxDefender.Core
 
         readonly string _executablePath;
         readonly bool _canLaunch;
+        bool _queued, _queuedFullscreen;
+        RunRecord _queuedRun;
         readonly int _pid = Process.GetCurrentProcess().Id;
         readonly Stopwatch _clock = Stopwatch.StartNew();
         double _lastBeat = -1, _lastPeerSeen = -1, _launchedAt = -1, _switchStartedAt;
@@ -150,8 +152,14 @@ namespace HyraxDefender.Core
 
             if (State == SwitchState.Waiting)
                 PollAcknowledgement(now);
-            else if (CurrentRole == Role.Active && _canLaunch && !_peer.Fresh && _launches < MaxLaunches &&
-                     (_launchedAt < 0 || now - _launchedAt > RelaunchSeconds))
+            else if (_queued && OtherReady)
+            {
+                _queued = false;
+                BeginSwitch(_queuedRun, _queuedFullscreen);
+            }
+            // Windows shows a freshly started Unity window, so there the other build starts on the first Tab instead.
+            else if (CurrentRole == Role.Active && _canLaunch && !NativeWindow.IsWindows && !_peer.Fresh &&
+                     _launches < MaxLaunches && (_launchedAt < 0 || now - _launchedAt > RelaunchSeconds))
                 LaunchOther();
             return null;
         }
@@ -176,7 +184,11 @@ namespace HyraxDefender.Core
                     return $"{Other} build not found next to this one";
                 if (_launchedAt < 0 || Now - _launchedAt > RelaunchSeconds)
                     LaunchOther();
-                return $"{Other} is still starting, try again in a moment";
+                // Switch by itself once it's up; the record is live, so it carries the run up to that moment.
+                _queued = true;
+                _queuedRun = run;
+                _queuedFullscreen = fullscreen;
+                return $"Starting {Other}...";
             }
 
             NativeWindow.AllowForeground(_peer.Pid);

@@ -21,7 +21,7 @@ namespace HyraxDefender.Core
             public bool Valid => Width > 1 && Height > 1;
         }
 
-        static readonly bool IsWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+        internal static readonly bool IsWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
         static readonly bool IsMac = RuntimeInformation.IsOSPlatform(OSPlatform.OSX);
         static IntPtr _window; // HWND on Windows, NSWindow* on macOS
 

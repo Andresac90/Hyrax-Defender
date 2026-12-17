@@ -219,7 +219,7 @@ namespace HyraxDefender
                     if (screen.z <= 0f)
                         continue;
                     if (used == _aiLabels.Count)
-                        _aiLabels.Add(UiKit.Label(transform, "AiLabel", 20, TextAnchor.MiddleCenter, new Color(0.6f, 1f, 1f)));
+                        _aiLabels.Add(UiKit.Label(transform, "AiLabel", 28, TextAnchor.MiddleCenter, new Color(0.6f, 1f, 1f)));
                     _aiLabels[used].text = text;
                     _aiLabels[used].rectTransform.position = screen;
                     _aiLabels[used++].gameObject.SetActive(true);

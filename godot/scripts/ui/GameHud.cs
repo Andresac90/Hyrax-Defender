@@ -235,7 +235,7 @@ namespace HyraxDefender
                     if (text == null || _camera.IsPositionBehind(world))
                         continue;
                     if (used == _aiLabels.Count)
-                        _aiLabels.Add(UiKit.Label(this, 20, new Color(0.6f, 1f, 1f), HorizontalAlignment.Center));
+                        _aiLabels.Add(UiKit.Label(this, 28, new Color(0.6f, 1f, 1f), HorizontalAlignment.Center));
                     _aiLabels[used].Text = text;
                     _aiLabels[used].Size = new Vector2(240f, 30f);
                     _aiLabels[used].Position = _camera.UnprojectPosition(world) - new Vector2(120f, 15f);

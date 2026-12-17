@@ -306,14 +306,17 @@ namespace HyraxDefender
                 _debugMaterial = Resources.Load<Material>("Materials/DebugLines");
             }
             Run.CollectDebugLines(_debugLines);
-            var points = new Vector3[_debugLines.Count * 2];
+            const int copies = 3; // stacked copies: lines are only 1 pixel wide
+            var points = new Vector3[_debugLines.Count * 2 * copies];
             var colors = new Color[points.Length];
             var indices = new int[points.Length];
-            for (int i = 0; i < _debugLines.Count; i++)
+            for (int i = 0; i < points.Length / 2; i++)
             {
-                points[i * 2] = _debugLines[i].From.ToUnity();
-                points[i * 2 + 1] = _debugLines[i].To.ToUnity();
-                colors[i * 2] = colors[i * 2 + 1] = _debugLines[i].Color.ToUnity();
+                DebugLine line = _debugLines[i / copies];
+                var lift = new Vector3(0f, 0.12f + (i % copies) * 0.04f, 0f);
+                points[i * 2] = line.From.ToUnity() + lift;
+                points[i * 2 + 1] = line.To.ToUnity() + lift;
+                colors[i * 2] = colors[i * 2 + 1] = line.Color.ToUnity();
                 indices[i * 2] = i * 2;
                 indices[i * 2 + 1] = i * 2 + 1;
             }

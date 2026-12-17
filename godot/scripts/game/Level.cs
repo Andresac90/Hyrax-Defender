@@ -80,7 +80,7 @@ namespace HyraxDefender
             {
                 Mesh = _debugMesh,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true },
+                MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true, NoDepthTest = true },
             };
             AddChild(_debugView);
 
@@ -207,11 +207,13 @@ namespace HyraxDefender
                 return;
             _debugMesh.SurfaceBegin(Mesh.PrimitiveType.Lines);
             foreach (var line in _debugLines)
-            {
-                _debugMesh.SurfaceSetColor(line.Color.ToGodot());
-                _debugMesh.SurfaceAddVertex(line.From.ToGodot());
-                _debugMesh.SurfaceAddVertex(line.To.ToGodot());
-            }
+                for (int copy = 0; copy < 3; copy++) // stacked copies: lines are only 1 pixel wide
+                {
+                    var lift = new Vector3(0f, 0.12f + copy * 0.04f, 0f);
+                    _debugMesh.SurfaceSetColor(line.Color.ToGodot());
+                    _debugMesh.SurfaceAddVertex(line.From.ToGodot() + lift);
+                    _debugMesh.SurfaceAddVertex(line.To.ToGodot() + lift);
+                }
             _debugMesh.SurfaceEnd();
         }
 
@@ -385,9 +387,9 @@ namespace HyraxDefender
             }
             env.AmbientLightSource = Godot.Environment.AmbientSource.Sky;
             env.AmbientLightSkyContribution = 1f;
-            env.AmbientLightEnergy = stage.AmbientEnergy;
+            env.AmbientLightEnergy = stage.AmbientEnergy * 0.7f;
             env.TonemapMode = Godot.Environment.ToneMapper.Aces;
-            env.TonemapExposure = 0.92f;
+            env.TonemapExposure = 0.62f; // matched by eye to the Unity build
             env.TonemapWhite = 6f;
             env.SsaoEnabled = true;
             env.SsaoRadius = 1.2f;
@@ -397,13 +399,14 @@ namespace HyraxDefender
             env.GlowBloom = 0.04f;
             env.GlowHdrThreshold = 1.1f;
             env.AdjustmentEnabled = true;
-            env.AdjustmentContrast = 1.06f;
-            env.AdjustmentSaturation = 1.18f;
+            env.AdjustmentContrast = 1.14f;
+            env.AdjustmentSaturation = 1.3f;
             env.FogEnabled = true;
             env.FogLightColor = stage.FogColor.ToGodot();
-            env.FogDensity = stage.FogDensity;
-            env.FogSunScatter = 0.25f;
-            env.FogAerialPerspective = 0.1f;
+            // Godot's fog is plain exponential (Unity's is squared), so it hazes the near ground much sooner: thin it.
+            env.FogDensity = stage.FogDensity * 0.35f;
+            env.FogSunScatter = 0.08f;
+            env.FogAerialPerspective = 0f;
             env.FogSkyAffect = 0.1f;
             // Bounce light off the sunlit sand and rock, and faint shafts of sunlight in the haze.
             env.SsilEnabled = true;

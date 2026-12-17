@@ -10,7 +10,7 @@ namespace HyraxDefender
     /// <summary>
     /// Testing and capture aid, works without a visible screen:
     ///   --snap file.png seconds   picture of the screen after that many seconds, then quit
-    ///   --record folder seconds   every frame at 30 fps into folder/ (for the trailer), then quit
+    ///   --record folder seconds   every frame at 60 fps into folder/ (for the trailer), then quit
     ///   --scene Name              open that scene first (Options, Instructions...)
     ///   --aidebug                 show the AI debug view
     /// </summary>
@@ -18,7 +18,7 @@ namespace HyraxDefender
     {
         string _path, _recordFolder;
         float _wait;
-        int _frame;
+        int _frame, _recordFrames;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Create()
@@ -40,8 +40,9 @@ namespace HyraxDefender
                     else
                     {
                         snapshot._recordFolder = args[i + 1];
+                        snapshot._recordFrames = Mathf.RoundToInt(snapshot._wait * 60f);
                         Directory.CreateDirectory(snapshot._recordFolder);
-                        Time.captureFramerate = 30; // game time steps 1/30 s per frame, however slow the capture is
+                        Time.captureFramerate = 60; // game time steps 1/60 s per frame (the bot decides once per frame), however slow the capture is
                     }
                 }
             }
@@ -53,7 +54,7 @@ namespace HyraxDefender
             if (_recordFolder != null)
             {
                 ScreenCapture.CaptureScreenshot(Path.Combine(_recordFolder, $"frame_{++_frame:00000}.png"));
-                if (_frame < _wait * 30f)
+                if (_frame < _recordFrames)
                     return;
                 enabled = false;
                 Invoke(nameof(Quit), 1f);

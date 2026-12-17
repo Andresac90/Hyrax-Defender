@@ -59,10 +59,16 @@ namespace HyraxDefender.EditorTools
         static void MakeDebugLineMaterial()
         {
             const string path = "Assets/Resources/Materials/DebugLines.mat";
-            if (File.Exists(path))
+            Shader shader = Shader.Find("HyraxDefender/DebugLines");
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing != null)
+            {
+                existing.shader = shader;
+                EditorUtility.SetDirty(existing);
                 return;
+            }
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            AssetDatabase.CreateAsset(new Material(Shader.Find("Sprites/Default")), path);
+            AssetDatabase.CreateAsset(new Material(shader), path);
         }
     }
 }
