@@ -38,6 +38,7 @@ namespace HyraxDefender
         MeshInstance3D _debugView;
         ImmediateMesh _debugMesh;
         readonly List<DebugLine> _debugLines = new List<DebugLine>();
+        bool _triggerHeld; // RT is an analog axis in Godot, so fire once per pull
 
         public override void _Ready()
         {
@@ -191,6 +192,11 @@ namespace HyraxDefender
                                (Input.IsKeyPressed(Key.Down) ? 1 : 0) - (Input.IsKeyPressed(Key.Up) ? 1 : 0));
             Vector2 size = GetViewport().GetVisibleRect().Size;
             Player2Screen = (Player2Screen + aim.LimitLength(1f) * size.Y * 0.9f * dt).Clamp(Vector2.Zero, size);
+
+            bool trigger = Input.GetJoyAxis(0, JoyAxis.TriggerRight) > 0.5f;
+            if (trigger && !_triggerHeld && Run.Score.RunActive)
+                Fire(Player2Screen, 1);
+            _triggerHeld = trigger;
         }
 
         /// <summary>AI debug view (F1): every technique as coloured lines (see Run.CollectDebugLines).</summary>
