@@ -18,6 +18,7 @@ namespace HyraxDefender
         {
             var camera = new GameObject("Main Camera").AddComponent<Camera>();
             camera.tag = "MainCamera";
+            camera.gameObject.AddComponent<AudioListener>();   
             MenuBackdrop.Build(camera);
             if (EventSystem.current == null)
                 new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
