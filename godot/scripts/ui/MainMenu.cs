@@ -186,6 +186,25 @@ namespace HyraxDefender
             _optionsPanel.Visible = panel == _optionsPanel;
             GetNode<Control>("Center").Visible = panel == null;
             AudioNode.AddButtonSounds(this);
+            FocusFirst(this); // the focused button was just hidden, so give the pad a new one
+        }
+
+        /// <summary>Focus the first visible, enabled control so the pad and arrow keys have something to move.</summary>
+        static bool FocusFirst(Node node)
+        {
+            foreach (Node child in node.GetChildren())
+            {
+                if (child is Control { Visible: false })
+                    continue;
+                if (child is Control c && c.FocusMode == FocusModeEnum.All && !(c is BaseButton { Disabled: true }))
+                {
+                    c.GrabFocus();
+                    return true;
+                }
+                if (FocusFirst(child))
+                    return true;
+            }
+            return false;
         }
 
         // ---------------- 3D backdrop ----------------
@@ -350,6 +369,8 @@ namespace HyraxDefender
                 GetViewport().SetInputAsHandled();
                 SwitchEngine();
             }
+            else if (e is InputEventJoypadButton or InputEventJoypadMotion && GetViewport().GuiGetFocusOwner() == null)
+                FocusFirst(this); // a mouse click can leave nothing focused
             else if (e.IsActionPressed("ui_cancel") && (_howPanel?.Visible == true || _optionsPanel?.Visible == true))
             {
                 GetViewport().SetInputAsHandled();

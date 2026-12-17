@@ -36,6 +36,8 @@ namespace HyraxDefender
         [SerializeField] Mesh flashMesh;
 
         public Run Run { get; private set; }
+        /// <summary>Player 1's crosshair, in screen pixels: follows the mouse, or the pad when playing solo.</summary>
+        public Vector2 Player1Screen { get; private set; }
         /// <summary>Player 2's crosshair, in screen pixels (moved with arrows or a gamepad stick).</summary>
         public Vector2 Player2Screen { get; private set; }
         public bool AiDebug => GameSettings.AiDebug;
@@ -80,6 +82,7 @@ namespace HyraxDefender
             {
                 Run = new Run(Stages.ById(stageId) ?? Session.SelectedStage ?? Stages.Canyon, board, players: GameSettings.Players);
             }
+            Player1Screen = GameInput.PointerPosition;
             Player2Screen = new Vector2(Screen.width * 0.65f, Screen.height * 0.5f);
             Session.SelectedStage = Run.Stage;
 
@@ -159,19 +162,25 @@ namespace HyraxDefender
                 return; // hold this exact moment while Godot takes over
             if (Run.Score.RunActive && Time.timeScale > 0f && Time.frameCount != GameHUD.LastUnpauseFrame)
             {
+                if (GameInput.PointerMoved)
+                    Player1Screen = GameInput.PointerPosition;
                 if (GameInput.ShootPressed && !hud.PointerOverButton)
                     Fire(GameInput.PointerPosition, 0);
                 else if (GameInput.ReloadPressed)
                     Run.Reload(0);
-                if (Run.Players == 2)
-                {
-                    Vector2 aim = Player2Screen + GameInput.Player2Aim * (Screen.height * 0.9f * Time.unscaledDeltaTime);
-                    Player2Screen = new Vector2(Mathf.Clamp(aim.x, 0f, Screen.width), Mathf.Clamp(aim.y, 0f, Screen.height));
-                    if (GameInput.Player2ShootPressed)
-                        Fire(Player2Screen, 1);
-                    else if (GameInput.Player2ReloadPressed)
-                        Run.Reload(1);
-                }
+
+                // The pad set is Player 2 in co-op; solo, it drives Player 1 so a controller alone is enough.
+                int padPlayer = Run.Players == 2 ? 1 : 0;
+                Vector2 aim = (padPlayer == 1 ? Player2Screen : Player1Screen) + GameInput.PadAim * (Screen.height * 0.9f * Time.unscaledDeltaTime);
+                aim = new Vector2(Mathf.Clamp(aim.x, 0f, Screen.width), Mathf.Clamp(aim.y, 0f, Screen.height));
+                if (padPlayer == 1)
+                    Player2Screen = aim;
+                else
+                    Player1Screen = aim;
+                if (GameInput.PadShootPressed)
+                    Fire(aim, padPlayer);
+                else if (GameInput.PadReloadPressed)
+                    Run.Reload(padPlayer);
                 if (GameInput.WhistlePressed && !Run.UseWhistle())
                     AudioDriver.Instance?.Play(SoundBank.DryFire, 0.7f);
             }

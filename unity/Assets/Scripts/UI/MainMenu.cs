@@ -38,7 +38,8 @@ namespace HyraxDefender
             Button play = AddButton("Play", () => SceneManager.LoadScene(Session.LevelScene(Session.PlayStage)));
             AddButton("Instructions", () => SceneManager.LoadScene(Session.InstructionsScene));
             AddButton("Options", () => SceneManager.LoadScene(Session.OptionsScene));
-            AddButton("Exit", Quit);
+            if (Application.platform != RuntimePlatform.WebGLPlayer) // a browser tab can't quit itself
+                AddButton("Exit", Quit);
             BuildLook();
             if (EventSystem.current != null)
                 EventSystem.current.SetSelectedGameObject(play.gameObject);
@@ -47,8 +48,11 @@ namespace HyraxDefender
             var badge = UiKit.Label(canvas, "EngineBadge", 22, TextAnchor.LowerLeft, new Color(1f, 1f, 1f, 0.7f));
             UiKit.Pin(badge.rectTransform, Vector2.zero, new Vector2(24f, 20f));
             badge.text = "Running on UNITY";
-            var switchButton = UiKit.CornerButton(canvas, "Switch to Godot  [Tab]", new Vector2(1f, 0f), new Vector2(-24f, 20f), new Vector2(320f, 56f));
-            switchButton.onClick.AddListener(SwitchEngine);
+            if (LinkDriver.Instance != null) // no engine switch in the web build
+            {
+                var switchButton = UiKit.CornerButton(canvas, "Switch to Godot  [Tab]", new Vector2(1f, 0f), new Vector2(-24f, 20f), new Vector2(320f, 56f));
+                switchButton.onClick.AddListener(SwitchEngine);
+            }
             _toast = UiKit.Label(canvas, "Toast", 26, TextAnchor.LowerRight, new Color(1f, 0.85f, 0.5f));
             UiKit.Pin(_toast.rectTransform, new Vector2(1f, 0f), new Vector2(-24f, 90f));
 

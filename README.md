@@ -35,7 +35,8 @@ choreographed peaks, skill that shows up in the score, and rewards worth aiming 
 - **Local co-op:** player 1 aims with the mouse (click shoots; right click, Space or R
   reloads); player 2 uses the arrow keys or a gamepad stick (Enter / A / RT shoots,
   Right Shift / X reloads). Each has 8 pellets; score and lives are shared. Options
-  switches between one and two players.
+  switches between one and two players. Playing solo, a controller alone works for
+  player 1 (stick aims, A / RT shoots, X reloads, Start pauses), and menus follow the d-pad.
 - **Levels:** Easy (Canyon), Medium (Scrubland) and Hard (Rocky Outcrop), each its own
   Unity scene. Clearing a level unlocks the next; unlocks and options are saved.
 - **Scenes (Unity):** MainMenu, Instructions, Options, Level_Easy, Level_Medium,

@@ -29,6 +29,12 @@ namespace HyraxDefender
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
         {
+            if (Application.platform == RuntimePlatform.WebGLPlayer)
+            {
+                // A browser can't launch the Godot build, so the web version runs Unity alone.
+                EngineSwitch.DataFolderOverride = Application.persistentDataPath;
+                return;
+            }
             var go = new GameObject("EngineLink");
             DontDestroyOnLoad(go);
             go.AddComponent<LinkDriver>();

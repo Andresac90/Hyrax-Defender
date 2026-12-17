@@ -28,6 +28,17 @@ namespace HyraxDefender.EditorTools
         public static bool BuildMac() =>
             Build(BuildTarget.StandaloneOSX, $"Builds/macOS/{ExeName}.app");
 
+        [MenuItem("Tools/Hyrax Defender/Build WebGL")]
+        public static void BuildWebGL()
+        {
+            SceneSetup.Run();
+            // shortcut: no compression, so any host (itch.io, a local server) serves it without special headers.
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+            bool ok = Build(BuildTarget.WebGL, "Builds/WebGL");
+            if (Application.isBatchMode)
+                EditorApplication.Exit(ok ? 0 : 1);
+        }
+
         static bool Build(BuildTarget target, string path)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));

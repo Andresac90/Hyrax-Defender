@@ -127,7 +127,7 @@ namespace HyraxDefender
         public override void _Process(double delta)
         {
             float dt = (float)delta;
-            _crosshair.Position = GetViewport().GetMousePosition();
+            _crosshair.Position = _level != null ? _level.Player1Screen : GetViewport().GetMousePosition();
 
             if (_level != null)
                 _crosshair2.Position = _level.Player2Screen;
@@ -183,7 +183,8 @@ namespace HyraxDefender
 
         public override void _UnhandledInput(InputEvent e)
         {
-            if (e.IsActionPressed("pause") && _score != null && _score.RunActive)
+            bool start = e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start };
+            if ((e.IsActionPressed("pause") || start) && _score != null && _score.RunActive)
             {
                 SetPaused(!GetTree().Paused);
                 GetViewport().SetInputAsHandled();

@@ -115,11 +115,16 @@ namespace HyraxDefender.Core
         public const string Godot = "Godot";
         public const string Unity = "Unity";
 
+        /// <summary>Set by a host with its own storage (the web build); otherwise the shared per-user folder below.</summary>
+        public static string DataFolderOverride;
+
         /// <summary>Folder shared by both builds: high scores and link files live here.</summary>
         public static string DataFolder
         {
             get
             {
+                if (DataFolderOverride != null)
+                    return DataFolderOverride;
                 bool windows = Path.DirectorySeparatorChar == '\\';
                 string root = windows
                     ? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)

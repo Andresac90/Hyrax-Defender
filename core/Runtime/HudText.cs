@@ -9,7 +9,7 @@ namespace HyraxDefender.Core
         public const string GameTitle = "HYRAX DEFENDER";
         public const string Tagline = "Protect the colony. Tag the predators. Never shoot a hyrax.";
         public const string Reloading = "RELOADING...";
-        public const string ReloadPrompt = "RELOAD!   Right-click / Space";
+        public const string ReloadPrompt = "RELOAD!   Right-click / Space   (controller: X)";
         public const string RushWarning = "LOOK OUT!";
         public const string Paused = "PAUSED";
         public const string Resume = "Resume";
@@ -29,8 +29,9 @@ namespace HyraxDefender.Core
             "NEVER shoot a hyrax: it spooks them, costs points and breaks your combo.\n" +
             "3 hyraxes caught = 1 life lost. A predator that RUSHES the screen costs a life: stop it fast!\n\n" +
             "PLAYER 1: mouse to aim, left click to shoot, right click / Space / R to reload.\n" +
-            "PLAYER 2: arrow keys or gamepad stick to aim, Enter / A / RT to shoot, Right Shift / X to reload.\n" +
-            "Each player has 8 pellets. Score and lives are shared.   E / Y: blow the whistle.   Esc: pause.\n\n" +
+            "PLAYER 2: controller stick or arrows to aim, A / RT / Enter to shoot, X / Right Shift to reload.\n" +
+            "Playing solo? The controller works for Player 1 too.   E / Y: whistle.   Esc / Start: pause.\n" +
+            "Each player has 8 pellets. Score and lives are shared.\n\n" +
             "REWARDS (shoot them): golden pod = extra life, marula = 750 points,\n" +
             "water gourd = bottomless pellets, whistle = stored power-up that sends every hyrax to safety.\n" +
             "Chain tags for a combo (up to x8). QUICK, BULLSEYE, CLOSE CALL and DOUBLE tags earn bonuses.\n\n" +

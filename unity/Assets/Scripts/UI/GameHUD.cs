@@ -74,10 +74,13 @@ namespace HyraxDefender
             var badge = UiKit.Label(transform, "EngineBadge", 20, TextAnchor.LowerLeft, new Color(1f, 1f, 1f, 0.6f));
             UiKit.Pin(badge.rectTransform, Vector2.zero, new Vector2(24f, 72f));
             badge.text = "UNITY";
-            var button = UiKit.CornerButton(transform, "Switch to Godot  [Tab]", Vector2.zero,
-                new Vector2(24f, 16f), new Vector2(300f, 50f));
-            button.onClick.AddListener(() => _level.SwitchEngine());
-            _switchButton = (RectTransform)button.transform;
+            if (LinkDriver.Instance != null) // no engine switch in the web build
+            {
+                var button = UiKit.CornerButton(transform, "Switch to Godot  [Tab]", Vector2.zero,
+                    new Vector2(24f, 16f), new Vector2(300f, 50f));
+                button.onClick.AddListener(() => _level.SwitchEngine());
+                _switchButton = (RectTransform)button.transform;
+            }
             _toast = UiKit.Label(transform, "Toast", 26, TextAnchor.LowerLeft, new Color(1f, 0.85f, 0.5f));
             UiKit.Pin(_toast.rectTransform, Vector2.zero, new Vector2(24f, 112f));
 
@@ -138,7 +141,7 @@ namespace HyraxDefender
         void Update()
         {
             float dt = Time.unscaledDeltaTime;
-            crosshair.rectTransform.position = GameInput.PointerPosition;
+            crosshair.rectTransform.position = _level != null ? _level.Player1Screen : GameInput.PointerPosition;
             if (GameInput.PausePressed && _score != null && _score.RunActive)
                 SetPaused(!_paused);
 

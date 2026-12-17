@@ -21,6 +21,8 @@ namespace HyraxDefender
         };
 
         public Run Run { get; private set; }
+        /// <summary>Player 1's crosshair, in viewport pixels: follows the mouse, or the pad when playing solo.</summary>
+        public Vector2 Player1Screen { get; private set; }
         /// <summary>Player 2's crosshair, in viewport pixels (arrow keys or a gamepad stick).</summary>
         public Vector2 Player2Screen { get; private set; }
 
@@ -68,6 +70,7 @@ namespace HyraxDefender
                 Run = new Run(Session.SelectedStage ?? Stages.Canyon, board, players: GameSettings.Players);
             }
             Session.SelectedStage = Run.Stage;
+            Player1Screen = GetViewport().GetMousePosition();
             Player2Screen = GetViewport().GetVisibleRect().Size * new Vector2(0.65f, 0.5f);
 
             // A warm point light riding ahead of the camera, over the ground where the hyraxes come out.
@@ -138,7 +141,7 @@ namespace HyraxDefender
                 view.Sync();
             UpdateRockMarkers();
             DrawAiDebug();
-            MovePlayer2((float)delta);
+            MovePad((float)delta);
             Pose camera = Run.Camera;
             _trailLight.GlobalPosition = (camera.Position + camera.Forward.Flat.Normalized * 17f + Vec3.Up * 4f).ToGodot();
             _hud.SetTrackProgress(Run.Progress);
@@ -157,6 +160,8 @@ namespace HyraxDefender
 
         public override void _UnhandledInput(InputEvent e)
         {
+            if (e is InputEventMouseMotion motion)
+                Player1Screen = motion.Position;
             if (LinkNode.Switching || !Run.Score.RunActive)
                 return;
             if (e.IsActionPressed("shoot"))
@@ -170,32 +175,39 @@ namespace HyraxDefender
                 GameSettings.AiDebug = !GameSettings.AiDebug;
                 GameSettings.Save();
             }
-            else if (Run.Players == 2 && (Pressed(e, Key.Enter, JoyButton.A) || Pressed(e, Key.KpEnter, JoyButton.Invalid)))
-                Fire(Player2Screen, 1);
-            else if (Run.Players == 2 && (e is InputEventKey { Pressed: true, Keycode: Key.Shift, Location: KeyLocation.Right } || Pressed(e, Key.None, JoyButton.X)))
-                Run.Reload(1);
+            else if (Pressed(e, Key.Enter, JoyButton.A) || Pressed(e, Key.KpEnter, JoyButton.Invalid))
+                FirePad();
+            else if (e is InputEventKey { Pressed: true, Keycode: Key.Shift, Location: KeyLocation.Right } || Pressed(e, Key.None, JoyButton.X))
+                Run.Reload(PadPlayer);
         }
 
         static bool Pressed(InputEvent e, Key key, JoyButton button) =>
             e is InputEventKey { Pressed: true, Echo: false } k && k.Keycode == key && key != Key.None ||
             e is InputEventJoypadButton { Pressed: true } b && b.ButtonIndex == button;
 
-        /// <summary>Player 2 aims with the arrow keys or the left stick (same speed as in Unity).</summary>
-        void MovePlayer2(float dt)
+        /// <summary>The pad set (arrows, stick, Enter/A/RT) is Player 2 in co-op; solo, it drives Player 1 so a controller alone is enough.</summary>
+        int PadPlayer => Run.Players == 2 ? 1 : 0;
+
+        void FirePad() => Fire(PadPlayer == 1 ? Player2Screen : Player1Screen, PadPlayer);
+
+        /// <summary>The pad crosshair moves with the arrow keys or the left stick (same speed as in Unity).</summary>
+        void MovePad(float dt)
         {
-            if (Run.Players != 2)
-                return;
             var aim = new Vector2(Input.GetJoyAxis(0, JoyAxis.LeftX), Input.GetJoyAxis(0, JoyAxis.LeftY));
             if (aim.Length() < 0.2f)
                 aim = Vector2.Zero; // stick dead zone
             aim += new Vector2((Input.IsKeyPressed(Key.Right) ? 1 : 0) - (Input.IsKeyPressed(Key.Left) ? 1 : 0),
                                (Input.IsKeyPressed(Key.Down) ? 1 : 0) - (Input.IsKeyPressed(Key.Up) ? 1 : 0));
             Vector2 size = GetViewport().GetVisibleRect().Size;
-            Player2Screen = (Player2Screen + aim.LimitLength(1f) * size.Y * 0.9f * dt).Clamp(Vector2.Zero, size);
+            Vector2 step = aim.LimitLength(1f) * size.Y * 0.9f * dt;
+            if (PadPlayer == 1)
+                Player2Screen = (Player2Screen + step).Clamp(Vector2.Zero, size);
+            else
+                Player1Screen = (Player1Screen + step).Clamp(Vector2.Zero, size);
 
             bool trigger = Input.GetJoyAxis(0, JoyAxis.TriggerRight) > 0.5f;
             if (trigger && !_triggerHeld && Run.Score.RunActive)
-                Fire(Player2Screen, 1);
+                FirePad();
             _triggerHeld = trigger;
         }
 

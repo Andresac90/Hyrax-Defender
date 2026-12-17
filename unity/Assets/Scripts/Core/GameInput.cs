@@ -3,7 +3,8 @@ using UnityEngine.InputSystem;
 
 namespace HyraxDefender
 {
-    /// <summary>All controls in one place. P1: mouse, click, right click/Space/R. P2: arrows or stick, Enter/A/RT, Right Shift/X. E/Y whistle.</summary>
+    /// <summary>All controls in one place. Mouse: click, right click/Space/R. Pad set (arrows or stick, Enter/A/RT, Right Shift/X)
+    /// is Player 2 in co-op and Player 1 too when playing solo. E/Y whistle, Esc/Start pause.</summary>
     public static class GameInput
     {
         public static bool ShootPressed =>
@@ -23,22 +24,23 @@ namespace HyraxDefender
             Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame;
 
         public static bool PausePressed =>
-            Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+            (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) ||
+            (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame);
 
         public static bool WhistlePressed =>
             (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame) ||
             (Gamepad.current != null && Gamepad.current.buttonNorth.wasPressedThisFrame);
 
-        public static bool Player2ShootPressed =>
+        public static bool PadShootPressed =>
             (Keyboard.current != null && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame)) ||
             (Gamepad.current != null && (Gamepad.current.buttonSouth.wasPressedThisFrame || Gamepad.current.rightTrigger.wasPressedThisFrame));
 
-        public static bool Player2ReloadPressed =>
+        public static bool PadReloadPressed =>
             (Keyboard.current != null && Keyboard.current.rightShiftKey.wasPressedThisFrame) ||
             (Gamepad.current != null && Gamepad.current.buttonWest.wasPressedThisFrame);
 
-        /// <summary>Player 2's aim direction, -1..1 on each axis (arrows or left stick).</summary>
-        public static Vector2 Player2Aim
+        /// <summary>Pad aim direction, -1..1 on each axis (arrows or left stick).</summary>
+        public static Vector2 PadAim
         {
             get
             {
@@ -53,6 +55,9 @@ namespace HyraxDefender
                 return Vector2.ClampMagnitude(aim, 1f);
             }
         }
+
+        public static bool PointerMoved =>
+            Mouse.current != null && Mouse.current.delta.ReadValue() != Vector2.zero;
 
         public static Vector2 PointerPosition =>
             Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
