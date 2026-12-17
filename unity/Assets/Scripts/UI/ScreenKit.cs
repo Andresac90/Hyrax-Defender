@@ -97,6 +97,24 @@ namespace HyraxDefender
             return button;
         }
 
+        /// <summary>A button that flips a setting, saves it, and reads "Caption:  ON" / "Caption:  OFF".</summary>
+        public static Button Toggle(Transform parent, string caption, System.Func<bool> get, System.Action<bool> set)
+        {
+            Button button = null;
+            button = Button(parent, "", () =>
+            {
+                set(!get());
+                GameSettings.Save();
+                AudioDriver.Instance?.Play(SoundBank.Awawa[0], 0.7f);
+                SetToggleLabel(button, caption, get());
+            }, 520f);
+            SetToggleLabel(button, caption, get());
+            return button;
+        }
+
+        static void SetToggleLabel(Button button, string caption, bool on) =>
+            button.GetComponentInChildren<Text>().text = $"{caption}:  {(on ? "ON" : "OFF")}";
+
         /// <summary>A row of buttons side by side.</summary>
         public static Transform Row(Transform parent)
         {
