@@ -180,6 +180,7 @@ namespace HyraxDefender
 
         public override void _Process(double delta)
         {
+            GameSettings.Refresh(); // pick up options (players, volumes, unlocks) changed in the other engine
             _musicPitch = Mathf.MoveToward(_musicPitch, _musicPitchTarget, (float)delta * 0.3f);
             if (_currentMusic != null)
                 _currentMusic.PitchScale = _musicPitch;
