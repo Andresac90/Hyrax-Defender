@@ -63,4 +63,3 @@ void light() {
 		DIFFUSE_LIGHT += LIGHT_COLOR * rim * rim_strength * lit / PI;
 	}
 }
-
