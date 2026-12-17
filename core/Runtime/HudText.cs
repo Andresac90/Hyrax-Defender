@@ -37,7 +37,7 @@ namespace HyraxDefender.Core
             "Beat Easy to unlock Medium; beat Medium to unlock Hard.   TAB swaps to the Godot version live.\n\n" +
             Team + "\n" + Credits;
 
-        public const string Team = "Studio Awawas: Mario Andres Acevedo Pico, Hassan Sharif Abbud Gonzalez, Xiaowei Xue, Minhwi Oh, Eisuke Kijima.";
+        public const string Team = "Studio Awawas: Mario Andres Acevedo Pico, Hassan Sharif Abbud Gonzalez, Xiaowei Xue, Minhwi Oh.";
 
         public const string Credits = "Hyrax calls: Lee Koren (CC BY), mamushkin (CC0), \"awawa\" meme clip.";
 
