@@ -33,7 +33,7 @@ namespace HyraxDefender.EditorTools
             AssetDatabase.DeleteAsset(path);
             AssetDatabase.CopyAsset($"{Folder}/Level.unity", path); // fresh copy, so edits to Level.unity carry over
             var scene = EditorSceneManager.OpenScene(path);
-            var level = Object.FindFirstObjectByType<Level>();
+            var level = Object.FindAnyObjectByType<Level>();
             var settings = new SerializedObject(level);
             settings.FindProperty("stageId").stringValue = stage.Id;
             settings.ApplyModifiedPropertiesWithoutUndo();

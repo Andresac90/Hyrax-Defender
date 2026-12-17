@@ -32,22 +32,8 @@ namespace HyraxDefender
             ScreenKit.Select(first);
         }
 
-        Button Toggle(Transform card, string caption, System.Func<bool> get, System.Action<bool> set)
-        {
-            Button button = null;
-            button = ScreenKit.Button(card, "", () =>
-            {
-                set(!get());
-                GameSettings.Save();
-                AudioDriver.Instance?.Play(SoundBank.Awawa[0], 0.7f);
-                Label(button, caption, get());
-            }, 520f);
-            Label(button, caption, get());
-            return button;
-        }
-
-        static void Label(Button button, string caption, bool on) =>
-            button.GetComponentInChildren<Text>().text = $"{caption}:  {(on ? "ON" : "OFF")}";
+        static Button Toggle(Transform card, string caption, System.Func<bool> get, System.Action<bool> set) =>
+            ScreenKit.Toggle(card, caption, get, set);
 
         void Refresh()
         {

@@ -42,7 +42,9 @@ namespace HyraxDefender
         Level _level;
         ScoreKeeper _score;
         Coroutine _warningRoutine, _damageRoutine, _toastRoutine;
-        bool _paused;
+        bool _paused, _optionsOpen;
+        GameObject _optionsPanel;
+        Button _optionsButton, _optionsFirst;
         RectTransform _switchButton;
         Text _toast;
         float _scorePulse, _comboPulse;
@@ -66,6 +68,7 @@ namespace HyraxDefender
             resultsMenuButton.onClick.AddListener(GoToMenu);
 
             pausePanel.SetActive(false);
+            BuildPauseOptions();
             resultsPanel.SetActive(false);
             warningLabel.gameObject.SetActive(false);
             warningLabel.text = HudText.RushWarning;
@@ -143,7 +146,12 @@ namespace HyraxDefender
             float dt = Time.unscaledDeltaTime;
             crosshair.rectTransform.position = _level != null ? _level.Player1Screen : GameInput.PointerPosition;
             if (GameInput.PausePressed && _score != null && _score.RunActive)
-                SetPaused(!_paused);
+            {
+                if (_optionsOpen)
+                    SetOptionsOpen(false); // Esc / Start steps back out of Options first
+                else
+                    SetPaused(!_paused);
+            }
 
             if (_level != null && _crosshair2.gameObject.activeSelf)
                 _crosshair2.rectTransform.position = _level.Player2Screen;
@@ -296,9 +304,62 @@ namespace HyraxDefender
             }
         }
 
+        /// <summary>Adds an Options button to the pause panel and builds the (music / sound only) options card.</summary>
+        void BuildPauseOptions()
+        {
+            // Button: a copy of Main Menu, slotted in just above it.
+            Transform parent = pauseMenuButton.transform.parent;
+            _optionsButton = Instantiate(pauseMenuButton, parent);
+            _optionsButton.name = "Options";
+            _optionsButton.onClick.RemoveAllListeners();
+            _optionsButton.onClick.AddListener(() => SetOptionsOpen(true));
+            var caption = _optionsButton.GetComponentInChildren<Text>();
+            if (caption != null)
+                caption.text = "Options";
+            _optionsButton.transform.SetSiblingIndex(pauseMenuButton.transform.GetSiblingIndex());
+            if (parent.GetComponent<LayoutGroup>() == null)
+            {
+                // Hand-placed buttons: continue the column and push Main Menu down one step.
+                var restart = (RectTransform)pauseRestartButton.transform;
+                var menu = (RectTransform)pauseMenuButton.transform;
+                Vector2 step = menu.anchoredPosition - restart.anchoredPosition;
+                ((RectTransform)_optionsButton.transform).anchoredPosition = menu.anchoredPosition;
+                menu.anchoredPosition += step;
+            }
+
+            // Card: full-screen dim (also blocks clicks behind it) with the shared card look.
+            var root = new GameObject("PauseOptions", typeof(RectTransform), typeof(Image));
+            root.transform.SetParent(transform, false);
+            var rect = (RectTransform)root.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            root.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.55f);
+            var card = ScreenKit.Card(root.transform, "OPTIONS");
+            _optionsFirst = ScreenKit.Toggle(card, "Music", () => GameSettings.MusicOn, on => GameSettings.MusicOn = on);
+            ScreenKit.Toggle(card, "Sound effects", () => GameSettings.SfxOn, on => GameSettings.SfxOn = on);
+            ScreenKit.Button(card, "Back", () => SetOptionsOpen(false));
+            AudioDriver.AddButtonSounds(root);
+            root.SetActive(false);
+            _optionsPanel = root;
+        }
+
+        void SetOptionsOpen(bool open)
+        {
+            _optionsOpen = open;
+            _optionsPanel.SetActive(open);
+            pausePanel.SetActive(!open && _paused);
+            Select(open ? _optionsFirst : _optionsButton);
+        }
+
         void SetPaused(bool paused)
         {
             _paused = paused;
+            if (!paused && _optionsOpen)
+            {
+                _optionsOpen = false;
+                _optionsPanel.SetActive(false);
+            }
             Time.timeScale = paused ? 0f : 1f;
             pausePanel.SetActive(paused);
             SetGameplayCursor(!paused);
