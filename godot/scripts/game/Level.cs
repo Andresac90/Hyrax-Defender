@@ -327,7 +327,7 @@ namespace HyraxDefender
             env.FogLightColor = stage.FogColor.ToGodot();
             env.FogDensity = stage.FogDensity;
             env.FogSunScatter = 0.25f;
-            env.FogAerialPerspective = 0.35f;
+            env.FogAerialPerspective = 0.1f;
             env.FogSkyAffect = 0.1f;
             // Bounce light off the sunlit sand and rock, and faint shafts of sunlight in the haze.
             env.SsilEnabled = true;
@@ -344,6 +344,10 @@ namespace HyraxDefender
 
         void BuildProps()
         {
+            // Cute dressing from the core: grass tufts, flower patches, bushes and puffy clouds.
+            _props.AddChild(Toon.Scenery(Decor.Ground(Run.Stage, Run.Rail), 0f, true));
+            _props.AddChild(Toon.Clouds(Decor.Clouds(Run.Stage, Run.Rail), 0.35f));
+
             var material = Toon.Material(Colors.White, MakeTexture(Textures.Rock(Run.Stage), 128),
                 triplanar: true, uvScale: new Vector3(0.35f, 0.35f, 0.35f), outline: 0.03f, rim: 0.2f, flat: true);
             // Chunky low-poly rocks: few-sided spheres and boxes with flat facets.

@@ -1,4 +1,4 @@
-// Hyrax Defender toon look: soft two-tone light, shadows tinted cool violet instead of
+// Hyrax Defender toon look: soft two-tone light, shadows tinted cool blue-grey instead of
 // going black, a warm rim light, optional vertex colours and (triplanar) textures.
 // Unity has the same model in Assets/Shaders/Toon.shader.
 shader_type spatial;
@@ -10,7 +10,7 @@ uniform bool use_vertex_color = false;
 uniform bool triplanar = false;
 uniform bool flat_shading = false;
 uniform vec3 uv_scale = vec3(1.0);
-uniform vec4 shadow_tint : source_color = vec4(0.72, 0.62, 0.9, 1.0);
+uniform vec4 shadow_tint : source_color = vec4(0.64, 0.68, 0.84, 1.0);
 uniform float shadow_light = 0.5;
 uniform float band_softness = 0.15;
 uniform float rim_strength = 0.35;

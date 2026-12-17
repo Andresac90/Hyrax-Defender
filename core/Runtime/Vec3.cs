@@ -74,5 +74,17 @@ namespace HyraxDefender.Core
         public static Rgb operator *(Rgb c, float k) => new Rgb(c.R * k, c.G * k, c.B * k);
         public static Rgb Lerp(Rgb a, Rgb b, float t) =>
             new Rgb(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t);
+
+        /// <summary>
+        /// Treats this colour as sRGB (as picked by eye) and converts it to linear light, for
+        /// vertex colours, which shaders use as they are.
+        /// </summary>
+        public Rgb ToLinear() => new Rgb(Linear(R), Linear(G), Linear(B));
+
+        static float Linear(float c)
+        {
+            c = c < 0f ? 0f : c > 1f ? 1f : c;
+            return c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+        }
     }
 }

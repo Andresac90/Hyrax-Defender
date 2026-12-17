@@ -82,7 +82,7 @@ namespace HyraxDefender
             vignette.intensity.Override(0.22f);
             vignette.smoothness.Override(0.45f);
             var lift = profile.Add<LiftGammaGain>(true);
-            lift.lift.Override(new Vector4(1f, 0.97f, 1.04f, 0.02f)); // a touch of violet in the darks, like the toon shadows
+            lift.lift.Override(new Vector4(0.98f, 0.99f, 1.03f, 0.02f)); // a touch of cool blue in the darks, like the toon shadows
 
             var volume = new GameObject("StageVolume").AddComponent<Volume>();
             volume.isGlobal = true;

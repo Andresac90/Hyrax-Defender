@@ -12,7 +12,7 @@ namespace HyraxDefender
         [SerializeField] Transform body;
 
         static GameObject _model;
-        Transform _head, _jaw, _eyeL, _eyeR;
+        Transform _head, _jaw, _eyeL, _eyeR, _earL, _earR, _tongue;
 
         void Awake()
         {
@@ -33,6 +33,16 @@ namespace HyraxDefender
                     case "Jaw": _jaw = part; break;
                     case "EyeL": _eyeL = part; break;
                     case "EyeR": _eyeR = part; break;
+                    case "EarL": _earL = part; break;
+                    case "EarR": _earR = part; break;
+                    case "Tongue": _tongue = part; break;
+                    case "Burrow":
+                        // The burrow stays on the ground while the body pops in and out of it.
+                        part.SetParent(transform, false);
+                        part.localPosition = Vector3.zero;
+                        part.localRotation = Quaternion.identity;
+                        part.localScale = Vector3.one;
+                        break;
                 }
             }
         }
@@ -44,8 +54,19 @@ namespace HyraxDefender
             body.localScale = Vector3.one * Actor.BodyScale;
             if (!(Actor is Core.Hyrax hyrax))
                 return;
+            // Squash and stretch, keeping the volume.
+            float wide = 1f / Mathf.Sqrt(Mathf.Max(hyrax.Squash, 0.2f));
+            body.localScale = new Vector3(wide * hyrax.LookGirth, hyrax.Squash, wide * hyrax.LookGirth) * (Actor.BodyScale * hyrax.LookSize);
             if (_head != null)
-                _head.localRotation = Quaternion.Euler(hyrax.HeadPitch * Mathf.Rad2Deg, hyrax.HeadYaw * Mathf.Rad2Deg, 0f);
+                _head.localScale = new Vector3(hyrax.LookHead / hyrax.LookGirth, hyrax.LookHead, hyrax.LookHead / hyrax.LookGirth);
+            if (_head != null)
+                _head.localRotation = Quaternion.Euler(hyrax.HeadPitch * Mathf.Rad2Deg, hyrax.HeadYaw * Mathf.Rad2Deg, hyrax.HeadRoll * Mathf.Rad2Deg);
+            if (_earL != null)
+                _earL.localRotation = Quaternion.Euler(0f, 0f, hyrax.EarFlick * Mathf.Rad2Deg);
+            if (_earR != null)
+                _earR.localRotation = Quaternion.Euler(0f, 0f, -hyrax.EarFlick * Mathf.Rad2Deg);
+            if (_tongue != null)
+                _tongue.localScale = new Vector3(1f, 1f, Mathf.Max(hyrax.TongueOut, 0.05f));
             if (_jaw != null)
                 _jaw.localRotation = Quaternion.Euler(hyrax.MouthOpen * 0.75f * Mathf.Rad2Deg, 0f, 0f);
             var eyes = new Vector3(1f, Mathf.Max(hyrax.EyeOpen, 0.05f), 1f);

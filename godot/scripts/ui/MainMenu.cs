@@ -15,6 +15,7 @@ namespace HyraxDefender
         VBoxContainer _mainBox;
         Camera3D _camera;
         readonly List<(Node3D head, Node3D jaw, Node3D eyeL, Node3D eyeR, float phase)> _hyraxes = new();
+        readonly List<Node3D> _tongues = new();
         float _time;
         float _nextCall = 2f;
         readonly RandomNumberGenerator _random = new RandomNumberGenerator();
@@ -270,8 +271,16 @@ namespace HyraxDefender
                 hyrax.Scale = Vector3.One * (i == 1 ? 1.1f : 0.95f);
                 _hyraxes.Add((hyrax.FindChild("Head", true, false) as Node3D, hyrax.FindChild("Jaw", true, false) as Node3D,
                     hyrax.FindChild("EyeL", true, false) as Node3D, hyrax.FindChild("EyeR", true, false) as Node3D, i * 2.1f));
+                _tongues.Add(hyrax.FindChild("Tongue", true, false) as Node3D);
                 Toon.Apply(hyrax, 0.012f);
+                if (hyrax.FindChild("Burrow", true, false) is Node3D burrow)
+                    burrow.Visible = false; // sunbathing on the rock, not at a burrow
             }
+            // Flowers and grass round the ledge, and puffy clouds in the sky.
+            var meadow = Toon.Scenery(Decor.Patch(look, new Vec3(0f, 0f, 0f), 7f, 70, 394), 0f, true);
+            world.AddChild(meadow);
+            var clouds = Toon.Clouds(Decor.Clouds(look, new Vec3(0f, 0f, 0f), 45f, 70f, 0.45f), 0.2f);
+            world.AddChild(clouds);
 
             _camera = new Camera3D { Fov = 40f, Current = true };
             world.AddChild(_camera);
@@ -308,10 +317,12 @@ namespace HyraxDefender
                     float nibble = Mathf.Max(0f, Mathf.Sin(t * 1.3f));
                     head.Rotation = new Vector3(Mathf.Pow(nibble, 6f) * 0.4f - 0.08f, Mathf.Sin(t * 0.7f) * 0.6f, 0f);
                 }
-                float blink = (t * 0.35f) % 1f < 0.035f ? 0.08f : 1f;
+                float blink = (t * 0.35f) % 1f < 0.035f ? 0.08f : 0.8f; // sleepy, half under the brows
                 if (eyeL != null) eyeL.Scale = new Vector3(1f, blink, 1f);
                 if (eyeR != null) eyeR.Scale = new Vector3(1f, blink, 1f);
-                if (jaw != null) jaw.Rotation = new Vector3(Mathf.Max(0f, Mathf.Sin(t * 0.9f)) > 0.97f ? 0.35f : 0f, 0f, 0f);
+                float blep = (t * 0.13f) % 1f < 0.12f ? Mathf.Sin((t * 0.13f) % 1f / 0.12f * Mathf.Pi) : 0f;
+                if (jaw != null) jaw.Rotation = new Vector3(Mathf.Max(Mathf.Max(0f, Mathf.Sin(t * 0.9f)) > 0.97f ? 0.35f : 0f, blep * 0.15f), 0f, 0f);
+                if (_tongues[i] != null) _tongues[i].Scale = new Vector3(1f, 1f, Mathf.Max(blep, 0.05f));
             }
 
             // Now and then one of them calls.

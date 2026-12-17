@@ -135,16 +135,16 @@ namespace HyraxDefender.Core
             SnakeWeight = 1f,
             RockWeight = 0.8f,
             RushChance = 0.3f,
-            GroundColor = new Rgb(0.66f, 0.58f, 0.56f),
-            PropColor = new Rgb(0.66f, 0.6f, 0.62f),
+            GroundColor = new Rgb(0.64f, 0.58f, 0.5f),
+            PropColor = new Rgb(0.6f, 0.57f, 0.52f),
             PropDensity = 0.7f,
-            // Sunset: a deep orange sun on the horizon, purple sky, long shadows.
-            SunElevation = 13f, SunAzimuth = -35f,
-            SunColor = new Rgb(1f, 0.72f, 0.5f), SunEnergy = 1.45f,
-            FillColor = new Rgb(0.55f, 0.55f, 1f), FillEnergy = 0.45f,
-            SkyTop = new Rgb(0.32f, 0.36f, 0.75f), SkyHorizon = new Rgb(1f, 0.72f, 0.58f), SkyGround = new Rgb(0.45f, 0.35f, 0.4f),
+            // Golden hour over granite: a low amber sun, deep blue sky, long shadows.
+            SunElevation = 16f, SunAzimuth = -35f,
+            SunColor = new Rgb(1f, 0.78f, 0.52f), SunEnergy = 1.5f,
+            FillColor = new Rgb(0.55f, 0.65f, 0.95f), FillEnergy = 0.4f,
+            SkyTop = new Rgb(0.22f, 0.4f, 0.75f), SkyHorizon = new Rgb(1f, 0.8f, 0.56f), SkyGround = new Rgb(0.42f, 0.36f, 0.3f),
             AmbientEnergy = 0.7f,
-            FogColor = new Rgb(0.95f, 0.72f, 0.66f), FogDensity = 0.0025f,
+            FogColor = new Rgb(0.96f, 0.82f, 0.64f), FogDensity = 0.0022f,
         };
 
         public static readonly IReadOnlyList<StageDef> All = new[] { Canyon, Scrubland, RockyOutcrop };

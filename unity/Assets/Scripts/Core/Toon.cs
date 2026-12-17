@@ -71,7 +71,8 @@ namespace HyraxDefender
             if (original.shader != null && original.shader.name.Contains("Unlit"))
                 return null;
             bool fur = name.StartsWith("HyraxFur");
-            float width = name.StartsWith("HyraxWhisker") ? 0f : outline;
+            bool vertexColor = fur || name.StartsWith("HyraxBurrow");
+            float width = name.StartsWith("HyraxWhisker") || name.StartsWith("HyraxTuft") ? 0f : outline;
             var key = (original, width);
             if (Converted.TryGetValue(key, out var cached))
                 return cached;
@@ -81,10 +82,62 @@ namespace HyraxDefender
             Texture texture = original.HasProperty("_BaseMap") ? original.GetTexture("_BaseMap")
                 : original.HasProperty("baseColorTexture") ? original.GetTexture("baseColorTexture")
                 : original.HasProperty("_MainTex") ? original.mainTexture : null;
-            var material = Material(color, texture, fur, outline: width, rim: fur ? 0.45f : 0.3f, softness: fur ? 0.4f : 0.15f);
+            var material = Material(color, texture, vertexColor, outline: width, rim: fur ? 0.45f : 0.3f, softness: fur ? 0.4f : 0.15f);
             material.name = name + " (Toon)";
             Converted[key] = material;
             return material;
+        }
+
+        /// <summary>Uploads a core-built mesh (scenery). Core space is Unity space, so it goes in as is.</summary>
+        public static Mesh Mesh(HyraxDefender.Core.MeshData data)
+        {
+            int count = data.VertexCount;
+            var vertices = new Vector3[count];
+            var normals = new Vector3[count];
+            var colors = new Color[count];
+            for (int i = 0; i < count; i++)
+            {
+                vertices[i] = data.Positions[i].ToUnity();
+                normals[i] = data.Normals[i].ToUnity();
+                var c = data.Colors[i].ToLinear();
+                colors[i] = new Color(c.R, c.G, c.B);
+            }
+            var mesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.vertices = vertices;
+            mesh.normals = normals;
+            mesh.colors = colors;
+            mesh.SetTriangles(data.Indices, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        /// <summary>Scenery from the core in the toon style (grass, flowers, bushes).</summary>
+        public static GameObject Scenery(HyraxDefender.Core.MeshData data, Transform parent, float outline, bool castShadow)
+        {
+            var go = new GameObject("Scenery");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = Mesh(data);
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = Material(Color.white, vertexColor: true, outline: outline, rim: 0.25f, softness: 0.3f);
+            renderer.shadowCastingMode = castShadow ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go;
+        }
+
+        /// <summary>Puffy cartoon clouds: bright, softly outlined, and kept out of the fog.</summary>
+        public static GameObject Clouds(HyraxDefender.Core.MeshData data, Transform parent, float outline)
+        {
+            var go = Scenery(data, parent, outline, false);
+            go.name = "Clouds";
+            var material = go.GetComponent<MeshRenderer>().sharedMaterial;
+            material.SetFloat("_NoFog", 1f);
+            material.SetFloat("_ShadowLight", 0.95f);
+            material.SetFloat("_RimStrength", 0.6f);
+            material.SetFloat("_BandSoftness", 0.5f);
+            material.SetColor("_EmissionColor", new Color(0.34f, 0.34f, 0.35f));
+            material.SetColor("_ShadowTint", new Color(0.82f, 0.86f, 0.94f));
+            material.SetColor("_OutlineColor", new Color(0.5f, 0.56f, 0.66f));
+            go.GetComponent<MeshRenderer>().receiveShadows = false;
+            return go;
         }
 
         /// <summary>A texture from the core's procedural pixels (rows from the top).</summary>

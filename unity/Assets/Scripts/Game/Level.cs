@@ -275,6 +275,10 @@ namespace HyraxDefender
 
         void BuildProps()
         {
+            // Cute dressing from the core: grass tufts, flower patches, bushes and puffy clouds.
+            Toon.Scenery(Decor.Ground(Run.Stage, Run.Rail), props, 0f, true);
+            Toon.Clouds(Decor.Clouds(Run.Stage, Run.Rail), props, 0.35f);
+
             var material = Toon.Material(Color.white, Toon.Texture(Textures.Rock(Run.Stage), 128), triplanar: true,
                 uvScale: Vector3.one * 0.35f, outline: 0.03f, rim: 0.2f, flat: true);
             // Chunky low-poly rocks: few-sided spheres and a tapered prism with flat facets.

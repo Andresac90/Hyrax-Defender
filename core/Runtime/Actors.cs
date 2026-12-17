@@ -180,11 +180,31 @@ namespace HyraxDefender.Core
         public float EyeOpen { get; private set; } = 1f;
         /// <summary>0..1 how far the mouth is open (calls and shrieks bare the tusks).</summary>
         public float MouthOpen { get; private set; }
+        /// <summary>Head tilt to the side, radians (a curious, puppyish tilt).</summary>
+        public float HeadRoll { get; private set; }
+        /// <summary>0..1 how far the tongue sticks out (hyraxes love a good blep).</summary>
+        public float TongueOut { get; private set; }
+        /// <summary>Ear flick, radians; views tilt each ear by this, mirrored.</summary>
+        public float EarFlick { get; private set; }
+        /// <summary>
+        /// Squash and stretch for the body: height scale (1 = rest). Views keep the volume
+        /// by scaling width and depth by 1/sqrt(Squash). Purely cosmetic.
+        /// </summary>
+        public float Squash { get; private set; } = 1f;
+
+        // ---- Look variety, for views only (the hit shape never changes) ----
+        /// <summary>Overall size: pups are small, old chonks a touch bigger.</summary>
+        public float LookSize { get; }
+        /// <summary>Extra width and depth on top of LookSize (old ones are round loaves).</summary>
+        public float LookGirth { get; }
+        /// <summary>Head size relative to the body (pups have big heads).</summary>
+        public float LookHead { get; }
 
         readonly float _exposureTime;
         readonly float _glancePhase;
-        bool _gone, _called, _alarmed;
-        float _callTime = -10f;
+        bool _gone, _called, _alarmed, _happy;
+        float _callTime = -10f, _landTime = -1f;
+        float _exitSquash = 1f;
         Tween _popTween, _exitTween;
 
         internal Hyrax(Run run, Vec3 position, Vec3 facing, float exposureTime, float glancePhase)
@@ -193,6 +213,11 @@ namespace HyraxDefender.Core
             Facing = facing;
             _exposureTime = exposureTime;
             _glancePhase = glancePhase;
+            // Like a real colony: mostly adults, some pups, the odd big old chonk.
+            float pick = (glancePhase * 7.31f) % 1f;
+            (LookSize, LookGirth, LookHead) = pick < 0.22f ? (0.72f, 1.05f, 1.25f)
+                : pick > 0.86f ? (1.08f, 1.18f, 0.95f)
+                : (0.94f + 0.1f * pick, 1f + 0.06f * pick, 1f);
             BodyOffsetY = -1f;
             _popTween = new Tween(0.16f, t => BodyOffsetY = -1f + Ease.BackOut(t));
         }
@@ -213,8 +238,30 @@ namespace HyraxDefender.Core
             // Blink every few seconds (each hyrax on its own rhythm).
             float blink = (Age * 0.45f + _glancePhase) % 1f;
             EyeOpen = blink < 0.04f ? 0.1f : 1f;
+            // Ears: a quick flick now and then; perked and twitchy when in danger.
+            float flick = (Age * 0.6f + _glancePhase * 0.37f) % 1f;
+            EarFlick = flick < 0.07f ? MathF.Sin(flick / 0.07f * MathF.PI * 2f) * 0.3f : 0f;
+            if (Threatened)
+                EarFlick = -0.2f + MathF.Sin(Age * 30f) * 0.06f;
+            // Now and then a silly blep: the tongue pokes out and slides back in.
+            float blep = (Age * 0.16f + _glancePhase * 0.53f) % 1f;
+            TongueOut = !Threatened && blep < 0.12f ? MathF.Sin(blep / 0.12f * MathF.PI) : 0f;
+            if (TongueOut > 0f)
+                MouthOpen = MathF.Max(MouthOpen, 0.18f * TongueOut);
+            // Default look: a bit sleepy and unimpressed, eyes half under the brows.
+            EyeOpen *= 0.8f;
+            if (_happy)
+            {
+                EyeOpen = 0.3f; // smug, satisfied squint
+                HeadRoll = 0.2f;
+                TongueOut = 1f;
+                MouthOpen = MathF.Max(MouthOpen, 0.2f);
+            }
             if (_gone)
                 return;
+            // A curious head tilt that comes and goes.
+            float tilt = MathF.Sin(Age * 0.8f + _glancePhase * 1.7f);
+            HeadRoll = Threatened ? 0f : tilt * tilt * tilt * 0.32f;
             if (Threatened)
                 EyeOpen = 1.2f; // wide-eyed
             // Now and then a big, silly yawn that shows off the tusks.
@@ -224,6 +271,7 @@ namespace HyraxDefender.Core
                 float y = MathF.Sin(yawn / 0.14f * MathF.PI);
                 MouthOpen = MathF.Max(MouthOpen, y);
                 EyeOpen = 1f - 0.85f * y;
+                HeadRoll *= 1f - y;
                 HeadYaw = 0f;
                 HeadPitch = -0.4f * y;
                 return;
@@ -261,8 +309,12 @@ namespace HyraxDefender.Core
             {
                 _popTween.Step(dt);
                 if (_popTween.Finished)
+                {
                     _popTween = null;
+                    _landTime = Age;
+                }
             }
+            AnimateSquash();
             if (!_gone && _popTween == null)
             {
                 // Alive and foraging: breathe, glance around, look nervous when hunted.
@@ -279,12 +331,14 @@ namespace HyraxDefender.Core
                 Run.Effect(EffectKind.SavedSparkles, Position + Vec3.Up * 0.8f);
                 Run.Effect(EffectKind.BurrowDirt, Position);
                 HeadPitch = -0.2f;
-                // Happy hop, then back into the burrow.
+                _happy = true;
+                // A happy little hop (stretched tall), then a squishy dive into the burrow.
                 float from = BodyOffsetY;
-                _exitTween = new Tween(0.28f, t =>
+                _exitTween = new Tween(0.42f, t =>
                 {
-                    float hop = 4f * t * (1f - t) * 0.45f;
-                    BodyOffsetY = from + (-1f - from) * (t * t) + hop;
+                    float hop = 4f * t * (1f - t) * 0.6f;
+                    BodyOffsetY = from + (-1f - from) * (t * t * t) + hop;
+                    _exitSquash = 1f + 0.3f * MathF.Sin(t * MathF.PI) - 0.25f * MathF.Max(0f, 1f - t * 6f);
                 }, () => Removed = true);
             }
         }
@@ -302,6 +356,7 @@ namespace HyraxDefender.Core
             {
                 BodyScale = 1f + (0.01f - 1f) * t;
                 YawOffset += 0.6f;
+                _exitSquash = 1f + 0.6f * t; // yanked away, stretched like taffy
             }, () => Removed = true);
         }
 
@@ -320,7 +375,31 @@ namespace HyraxDefender.Core
             {
                 YawOffset = MathF.Sin(t * 40f) * 0.5f * (1f - t);
                 BodyOffsetY = from + (-1f - from) * t * t;
+                _exitSquash = 0.62f + 0.38f * t; // flattened by the fright, then gone
             }, () => Removed = true);
+        }
+
+        void AnimateSquash()
+        {
+            if (_gone)
+            {
+                Squash = _exitSquash;
+                return;
+            }
+            if (_popTween != null)
+            {
+                // Shooting up out of the hole: long and thin.
+                Squash = 1f + 0.35f * MathF.Sin(Ease.Clamp01(Age / 0.16f) * MathF.PI);
+                return;
+            }
+            // Landing wobble like jelly, then gentle breathing.
+            float sinceLand = _landTime < 0f ? 10f : Age - _landTime;
+            float wobble = -0.24f * MathF.Exp(-7f * sinceLand) * MathF.Cos(sinceLand * 22f);
+            float breathe = 0.025f * MathF.Sin(Age * 3.2f + _glancePhase);
+            float shiver = Threatened ? 0.04f * MathF.Sin(Age * 47f) : 0f;
+            float yawn = (Age * 0.2f + _glancePhase * 0.31f) % 1f;
+            float stretch = !Threatened && yawn < 0.14f ? 0.1f * MathF.Sin(yawn / 0.14f * MathF.PI) : 0f;
+            Squash = 1f + wobble + breathe + shiver + stretch;
         }
 
         bool Resolve()

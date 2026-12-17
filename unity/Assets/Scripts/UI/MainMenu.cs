@@ -92,6 +92,21 @@ namespace HyraxDefender
                 layout.padding = new RectOffset(48, 48, 28, 28);
             var fit = vbox.GetComponent<ContentSizeFitter>() ?? vbox.gameObject.AddComponent<ContentSizeFitter>();
             fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            // A chunky outlined title with a drop shadow, like the Godot menu.
+            if (vbox.Find("Title")?.GetComponent<Text>() is Text title)
+            {
+                title.fontStyle = FontStyle.Bold;
+                title.horizontalOverflow = HorizontalWrapMode.Overflow; // bold is wider; never truncate
+                title.verticalOverflow = VerticalWrapMode.Overflow;
+                // One Outline only: each effect copies every vertex 5x, and stacking them
+                // overflows the UI vertex limit (the title then vanishes).
+                var edge = title.gameObject.AddComponent<Outline>();
+                edge.effectColor = new Color(0.25f, 0.12f, 0.04f);
+                edge.effectDistance = new Vector2(4f, -4f);
+                var shadow = title.gameObject.AddComponent<Shadow>();
+                shadow.effectColor = new Color(0f, 0f, 0f, 0.6f);
+                shadow.effectDistance = new Vector2(0f, -8f);
+            }
             var controls = vbox.Find("Controls");
             if (controls != null)
                 controls.gameObject.SetActive(false);

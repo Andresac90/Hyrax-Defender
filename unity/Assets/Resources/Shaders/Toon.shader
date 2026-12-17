@@ -1,5 +1,5 @@
 // Hyrax Defender toon look (same model as godot/assets/shaders/toon.gdshader):
-// soft two-tone light, shadows tinted violet instead of black, a rim light,
+// soft two-tone light, shadows tinted cool blue-grey instead of black, a rim light,
 // optional vertex colours, triplanar textures, flat facets and an inverted-hull outline.
 Shader "Hyrax Defender/Toon"
 {
@@ -11,13 +11,14 @@ Shader "Hyrax Defender/Toon"
         _Triplanar ("Triplanar (world)", Float) = 0
         _UVScale ("UV scale", Vector) = (1,1,1,0)
         _FlatShading ("Flat facets", Float) = 0
-        _ShadowTint ("Shadow tint", Color) = (0.72, 0.62, 0.9, 1)
+        _ShadowTint ("Shadow tint", Color) = (0.64, 0.68, 0.84, 1)
         _ShadowLight ("Shadow light", Float) = 0.5
         _BandSoftness ("Band softness", Float) = 0.15
         _RimStrength ("Rim", Float) = 0.35
         _EmissionColor ("Emission", Color) = (0,0,0,1)
         _OutlineWidth ("Outline width", Float) = 0
         _OutlineColor ("Outline colour", Color) = (0.17, 0.1, 0.07, 1)
+        _NoFog ("Ignore fog (sky)", Float) = 0
     }
     SubShader
     {
@@ -39,6 +40,7 @@ Shader "Hyrax Defender/Toon"
             float4 _EmissionColor;
             float _OutlineWidth;
             float4 _OutlineColor;
+            float _NoFog;
         CBUFFER_END
         ENDHLSL
 
@@ -141,7 +143,8 @@ Shader "Hyrax Defender/Toon"
                 #endif
                 float3 ambient = SampleSH(n);
                 float3 color = albedo * (lighting + ambient) + _EmissionColor.rgb;
-                color = MixFog(color, i.fog);
+                if (_NoFog < 0.5)
+                    color = MixFog(color, i.fog);
                 return float4(color, 1.0);
             }
             ENDHLSL
@@ -173,7 +176,7 @@ Shader "Hyrax Defender/Toon"
 
             float4 frag(Varyings i) : SV_Target
             {
-                return float4(MixFog(_OutlineColor.rgb, i.fog), 1.0);
+                return float4(_NoFog > 0.5 ? _OutlineColor.rgb : MixFog(_OutlineColor.rgb, i.fog), 1.0);
             }
             ENDHLSL
         }

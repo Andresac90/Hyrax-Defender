@@ -84,13 +84,17 @@ effects in each engine's views.
 
 ## Look and sound
 
-- **Art style:** a shared toon look. There's a soft two-tone light with violet shadows, a rim light and dark outlines, and low-poly rocks with flat facets. The hyrax model has vertex colours.
+- **Art style:** a shared toon look. There's a soft two-tone light with cool blue-grey shadows, a rim light and dark outlines, and low-poly rocks with flat facets. The hyrax model has vertex colours.
   - Godot: `godot/assets/shaders/toon.gdshader` and `outline.gdshader`.
   - Unity: `unity/Assets/Resources/Shaders/Toon.shader`.
   - Each engine applies the look through its own `Toon.cs`.
 - **Lighting** comes from each stage's light fields in `core/Runtime/Stages.cs`, using each engine's strengths:
   - Godot: SSAO, SSIL, glow, ACES and fog.
   - Unity URP: soft 4-cascade shadows, SSAO, bloom, ACES, colour grading and vignette (`StageLook.cs`).
+- **The hyrax** is modelled on rock hyrax photos, pushed toward a cartoon. It has a grizzled grey-brown loaf of a body with a buff chest, a blunt snout with a big black nose, small round ears, heavy brows over small dark eyes ringed in cream, and two pointed fangs. It pops out of a dirt burrow.
+- **Its personality animation** is in the core, so both engines move it the same way: squash and stretch, sleepy half-lidded eyes, head tilts, ear flicks, big yawns that bare the fangs, and tongue bleps.
+- **Scenery** (grass, flower patches, berry bushes, puffy clouds) is built as meshes by `core/Runtime/Decor.cs`, with its own random stream; each engine only uploads them.
+- **Art checks without a screen:** run either build with `--snap out.png <seconds>` and it saves a frame and quits.
 - **Sounds and particles** are core events (`Run.SoundPlayed`, `Run.EffectSpawned`), so both engines play the same cues.
   - The core simulates the particles (`Particles.cs`); each engine only draws them.
 - **Audio files** are WAVs in `godot/assets/audio/game/` and `unity/Assets/Resources/Audio/`.

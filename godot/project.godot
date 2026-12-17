@@ -21,6 +21,7 @@ config/icon="res://icon.svg"
 
 Link="*res://scripts/core/LinkNode.cs"
 Audio="*res://scripts/core/AudioNode.cs"
+Snapshot="*res://scripts/core/Snapshot.cs"
 
 [display]
 
