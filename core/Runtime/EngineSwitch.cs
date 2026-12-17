@@ -12,29 +12,33 @@ namespace HyraxDefender.Core
     /// </summary>
     public sealed class RunRecord
     {
-        public enum InputKind { Fire, Reload }
+        public enum InputKind { Fire, Reload, Whistle }
 
         public readonly struct Input
         {
             public readonly int Step;
             public readonly InputKind Kind;
             public readonly Vec3 Origin, Direction;
-            public Input(int step, InputKind kind, Vec3 origin, Vec3 direction)
+            /// <summary>Which player (0 or 1) fired or reloaded.</summary>
+            public readonly int Player;
+            public Input(int step, InputKind kind, Vec3 origin, Vec3 direction, int player = 0)
             {
-                Step = step; Kind = kind; Origin = origin; Direction = direction;
+                Step = step; Kind = kind; Origin = origin; Direction = direction; Player = player;
             }
         }
 
         public string StageId { get; }
         public int Seed { get; }
         public int Steps { get; internal set; }
+        public int Players { get; }
         public IReadOnlyList<Input> Inputs => _inputs;
         readonly List<Input> _inputs = new List<Input>();
 
-        public RunRecord(string stageId, int seed)
+        public RunRecord(string stageId, int seed, int players = 1)
         {
             StageId = stageId;
             Seed = seed;
+            Players = players;
         }
 
         internal void Add(Input input) => _inputs.Add(input);
@@ -43,21 +47,28 @@ namespace HyraxDefender.Core
         public string Serialize()
         {
             var text = new StringBuilder();
-            text.Append("HDRUN 1\n");
+            text.Append("HDRUN 2\n");
             text.Append("stage ").Append(StageId).Append('\n');
             text.Append("seed ").Append(Seed.ToString(CultureInfo.InvariantCulture)).Append('\n');
             text.Append("steps ").Append(Steps.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            text.Append("players ").Append(Players.ToString(CultureInfo.InvariantCulture)).Append('\n');
             foreach (var input in _inputs)
             {
+                if (input.Kind == InputKind.Whistle)
+                {
+                    text.Append("W ").Append(input.Step.ToString(CultureInfo.InvariantCulture)).Append('\n');
+                    continue;
+                }
                 if (input.Kind == InputKind.Reload)
                 {
-                    text.Append("R ").Append(input.Step.ToString(CultureInfo.InvariantCulture)).Append('\n');
+                    text.Append("R ").Append(input.Step.ToString(CultureInfo.InvariantCulture))
+                        .Append(' ').Append(input.Player.ToString(CultureInfo.InvariantCulture)).Append('\n');
                     continue;
                 }
                 text.Append("F ").Append(input.Step.ToString(CultureInfo.InvariantCulture));
                 foreach (float f in new[] { input.Origin.X, input.Origin.Y, input.Origin.Z, input.Direction.X, input.Direction.Y, input.Direction.Z })
                     text.Append(' ').Append(BitConverter.SingleToInt32Bits(f).ToString("x8", CultureInfo.InvariantCulture));
-                text.Append('\n');
+                text.Append(' ').Append(input.Player.ToString(CultureInfo.InvariantCulture)).Append('\n');
             }
             return text.ToString();
         }
@@ -65,7 +76,7 @@ namespace HyraxDefender.Core
         public static RunRecord Parse(string text)
         {
             string stage = null;
-            int seed = 0, steps = 0;
+            int seed = 0, steps = 0, players = 1;
             var inputs = new List<Input>();
             foreach (string rawLine in text.Split('\n'))
             {
@@ -75,21 +86,27 @@ namespace HyraxDefender.Core
                     case "stage": stage = parts[1]; break;
                     case "seed": seed = int.Parse(parts[1], CultureInfo.InvariantCulture); break;
                     case "steps": steps = int.Parse(parts[1], CultureInfo.InvariantCulture); break;
+                    case "players": players = int.Parse(parts[1], CultureInfo.InvariantCulture); break;
+                    case "W":
+                        inputs.Add(new Input(int.Parse(parts[1], CultureInfo.InvariantCulture), InputKind.Whistle, Vec3.Zero, Vec3.Zero));
+                        break;
                     case "R":
-                        inputs.Add(new Input(int.Parse(parts[1], CultureInfo.InvariantCulture), InputKind.Reload, Vec3.Zero, Vec3.Zero));
+                        inputs.Add(new Input(int.Parse(parts[1], CultureInfo.InvariantCulture), InputKind.Reload, Vec3.Zero, Vec3.Zero,
+                            parts.Length > 2 ? int.Parse(parts[2], CultureInfo.InvariantCulture) : 0));
                         break;
                     case "F":
                         var f = new float[6];
                         for (int i = 0; i < 6; i++)
                             f[i] = BitConverter.Int32BitsToSingle(int.Parse(parts[2 + i], NumberStyles.HexNumber, CultureInfo.InvariantCulture));
                         inputs.Add(new Input(int.Parse(parts[1], CultureInfo.InvariantCulture), InputKind.Fire,
-                            new Vec3(f[0], f[1], f[2]), new Vec3(f[3], f[4], f[5])));
+                            new Vec3(f[0], f[1], f[2]), new Vec3(f[3], f[4], f[5]),
+                            parts.Length > 8 ? int.Parse(parts[8], CultureInfo.InvariantCulture) : 0));
                         break;
                 }
             }
             if (stage == null)
                 return null;
-            var record = new RunRecord(stage, seed) { Steps = steps };
+            var record = new RunRecord(stage, seed, players) { Steps = steps };
             record._inputs.AddRange(inputs);
             return record;
         }

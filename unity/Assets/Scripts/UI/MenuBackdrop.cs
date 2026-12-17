@@ -116,7 +116,7 @@ namespace HyraxDefender
                 if (hyrax.EyeR != null) hyrax.EyeR.localScale = new Vector3(1f, blink, 1f);
                 if (hyrax.Jaw != null)
                 {
-                    float blep = (t * 0.13f) % 1f < 0.12f ? Mathf.Sin((t * 0.13f) % 1f / 0.12f * Mathf.PI) : 0f;
+                    float blep = (t * 0.22f) % 1f < 0.16f ? Mathf.Sin((t * 0.22f) % 1f / 0.16f * Mathf.PI) : 0f;
                     hyrax.Jaw.localRotation = Quaternion.Euler(Mathf.Max(Mathf.Max(0f, Mathf.Sin(t * 0.9f)) > 0.97f ? 20f : 0f, blep * 8.6f), 0f, 0f);
                     if (hyrax.Tongue != null)
                         hyrax.Tongue.localScale = new Vector3(1f, 1f, Mathf.Max(blep, 0.05f));

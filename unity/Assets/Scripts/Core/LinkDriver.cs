@@ -105,7 +105,7 @@ namespace HyraxDefender
             EngineLink.ApplyFrame(order);
             Session.PendingResume = order.Run;
             Time.timeScale = 1f;
-            SceneManager.LoadScene(order.Run != null ? MainMenu.LevelScene : MainMenuScene);
+            SceneManager.LoadScene(order.Run != null ? Session.LevelScene(Stages.ById(order.Run.StageId) ?? Stages.Canyon) : MainMenuScene);
             // Let the new scene draw a couple of frames before it shows.
             yield return null;
             yield return null;

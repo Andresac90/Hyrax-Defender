@@ -18,6 +18,7 @@ namespace HyraxDefender.EditorTools
         [MenuItem("Tools/Hyrax Defender/Build Windows + macOS")]
         public static void BuildAll()
         {
+            SceneSetup.Run();
             bool ok = BuildWindows() & BuildMac();
             if (Application.isBatchMode)
                 EditorApplication.Exit(ok ? 0 : 1);

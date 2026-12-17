@@ -9,7 +9,22 @@ EditorBuildSettings:
     path: Assets/Scenes/MainMenu.unity
     guid: 929f9e47036d1486cb9ad507254b0aa3
   - enabled: 1
-    path: Assets/Scenes/Level.unity
-    guid: 94009a301d9b54cc19df89fe3d804b2f
+    path: Assets/Scenes/Instructions.unity
+    guid: 268a338d0bcf64b70831d70b6f22718d
+  - enabled: 1
+    path: Assets/Scenes/Options.unity
+    guid: d599f9570b9e84d208abf7a45e21bd57
+  - enabled: 1
+    path: Assets/Scenes/Level_Easy.unity
+    guid: b924876ebe1e34c5786daeaf9925628a
+  - enabled: 1
+    path: Assets/Scenes/Level_Medium.unity
+    guid: 72206f05f58154b3fb0ce9a0b76df855
+  - enabled: 1
+    path: Assets/Scenes/Level_Hard.unity
+    guid: 3bf2fb73967144f059ca38a6dc57dd7a
+  - enabled: 1
+    path: Assets/Scenes/GameOver.unity
+    guid: 26a9a7152082a411c9c75b6d551d578d
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

@@ -24,6 +24,8 @@ namespace HyraxDefender
         };
 
         public Run Run { get; private set; }
+        /// <summary>Player 2's crosshair, in viewport pixels (arrow keys or a gamepad stick).</summary>
+        public Vector2 Player2Screen { get; private set; }
 
         readonly Dictionary<Species, PackedScene> _packed = new Dictionary<Species, PackedScene>();
         readonly Dictionary<Actor, ActorView> _views = new Dictionary<Actor, ActorView>();
@@ -35,6 +37,10 @@ namespace HyraxDefender
         AudioStreamPlayer _gunshot;
         StandardMaterial3D _markerMaterial;
         ParticleRenderer _particles;
+        OmniLight3D _trailLight;
+        MeshInstance3D _debugView;
+        ImmediateMesh _debugMesh;
+        readonly List<DebugLine> _debugLines = new List<DebugLine>();
 
         public override void _Ready()
         {
@@ -61,9 +67,22 @@ namespace HyraxDefender
             }
             else
             {
-                Run = new Run(Session.SelectedStage ?? Stages.Canyon, board);
+                Run = new Run(Session.SelectedStage ?? Stages.Canyon, board, players: GameSettings.Players);
             }
             Session.SelectedStage = Run.Stage;
+            Player2Screen = GetViewport().GetVisibleRect().Size * new Vector2(0.65f, 0.5f);
+
+            // A warm point light riding ahead of the camera, over the ground where the hyraxes come out.
+            _trailLight = new OmniLight3D { LightColor = Run.Stage.SunColor.ToGodot(), LightEnergy = 1.6f, OmniRange = 16f, LightVolumetricFogEnergy = 0f }; // fog froxels show as boxes
+            AddChild(_trailLight);
+            _debugMesh = new ImmediateMesh();
+            _debugView = new MeshInstance3D
+            {
+                Mesh = _debugMesh,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true },
+            };
+            AddChild(_debugView);
 
             _particles = new ParticleRenderer { Name = "Particles" };
             AddChild(_particles);
@@ -96,6 +115,9 @@ namespace HyraxDefender
             Run.Score.ReloadStateChanged -= OnReloadState;
         }
 
+        /// <summary>The stage's rock material, so hyrax refuges match the other rocks.</summary>
+        public static Material RockMaterial { get; private set; }
+
         static void OnSound(SoundEvent sound) => AudioNode.Instance?.Play(sound);
 
         void OnEffect(EffectEvent effect) => _particles.Spawn(effect);
@@ -117,6 +139,10 @@ namespace HyraxDefender
             foreach (var view in _views.Values)
                 view.Sync();
             UpdateRockMarkers();
+            DrawAiDebug();
+            MovePlayer2((float)delta);
+            Pose camera = Run.Camera;
+            _trailLight.GlobalPosition = (camera.Position + camera.Forward.Flat.Normalized * 17f + Vec3.Up * 4f).ToGodot();
             _hud.SetTrackProgress(Run.Progress);
             AudioNode.Instance?.SetMusicPitch(Run.InFinalStretch && Run.Score.RunActive ? 1.07f : 1f);
         }
@@ -136,9 +162,57 @@ namespace HyraxDefender
             if (LinkNode.Switching || !Run.Score.RunActive)
                 return;
             if (e.IsActionPressed("shoot"))
-                Fire(GetViewport().GetMousePosition());
+                Fire(GetViewport().GetMousePosition(), 0);
             else if (e.IsActionPressed("reload"))
-                Run.Reload();
+                Run.Reload(0);
+            else if (Pressed(e, Key.E, JoyButton.Y) && !Run.UseWhistle())
+                AudioNode.Instance?.Play(SoundBank.DryFire, 0.7f);
+            else if (Pressed(e, Key.F1, JoyButton.Invalid))
+            {
+                GameSettings.AiDebug = !GameSettings.AiDebug;
+                GameSettings.Save();
+            }
+            else if (Run.Players == 2 && (Pressed(e, Key.Enter, JoyButton.A) || Pressed(e, Key.KpEnter, JoyButton.Invalid)))
+                Fire(Player2Screen, 1);
+            else if (Run.Players == 2 && (e is InputEventKey { Pressed: true, Keycode: Key.Shift, Location: KeyLocation.Right } || Pressed(e, Key.None, JoyButton.X)))
+                Run.Reload(1);
+        }
+
+        static bool Pressed(InputEvent e, Key key, JoyButton button) =>
+            e is InputEventKey { Pressed: true, Echo: false } k && k.Keycode == key && key != Key.None ||
+            e is InputEventJoypadButton { Pressed: true } b && b.ButtonIndex == button;
+
+        /// <summary>Player 2 aims with the arrow keys or the left stick (same speed as in Unity).</summary>
+        void MovePlayer2(float dt)
+        {
+            if (Run.Players != 2)
+                return;
+            var aim = new Vector2(Input.GetJoyAxis(0, JoyAxis.LeftX), Input.GetJoyAxis(0, JoyAxis.LeftY));
+            if (aim.Length() < 0.2f)
+                aim = Vector2.Zero; // stick dead zone
+            aim += new Vector2((Input.IsKeyPressed(Key.Right) ? 1 : 0) - (Input.IsKeyPressed(Key.Left) ? 1 : 0),
+                               (Input.IsKeyPressed(Key.Down) ? 1 : 0) - (Input.IsKeyPressed(Key.Up) ? 1 : 0));
+            Vector2 size = GetViewport().GetVisibleRect().Size;
+            Player2Screen = (Player2Screen + aim.LimitLength(1f) * size.Y * 0.9f * dt).Clamp(Vector2.Zero, size);
+        }
+
+        /// <summary>AI debug view (F1): every technique as coloured lines (see Run.CollectDebugLines).</summary>
+        void DrawAiDebug()
+        {
+            _debugMesh.ClearSurfaces();
+            if (!GameSettings.AiDebug)
+                return;
+            Run.CollectDebugLines(_debugLines);
+            if (_debugLines.Count == 0)
+                return;
+            _debugMesh.SurfaceBegin(Mesh.PrimitiveType.Lines);
+            foreach (var line in _debugLines)
+            {
+                _debugMesh.SurfaceSetColor(line.Color.ToGodot());
+                _debugMesh.SurfaceAddVertex(line.From.ToGodot());
+                _debugMesh.SurfaceAddVertex(line.To.ToGodot());
+            }
+            _debugMesh.SurfaceEnd();
         }
 
         void PlaceCamera()
@@ -147,27 +221,27 @@ namespace HyraxDefender
             _camera.Fov = Run.RenderFieldOfView;
         }
 
-        void Fire(Vector2 screenPosition)
+        void Fire(Vector2 screenPosition, int player)
         {
             Vector3 origin = _camera.ProjectRayOrigin(screenPosition);
             Vector3 direction = _camera.ProjectRayNormal(screenPosition);
-            FireRay(origin.ToCore(), direction.ToCore());
+            FireRay(origin.ToCore(), direction.ToCore(), player);
         }
 
-        void FireRay(Vec3 origin, Vec3 direction)
+        void FireRay(Vec3 origin, Vec3 direction, int player = 0)
         {
-            ShotOutcome shot = Run.Fire(origin, direction);
+            ShotOutcome shot = Run.Fire(origin, direction, player);
             if (!shot.Fired)
             {
-                _hud.DryFire();
-                if (Run.Score.RunActive && !Run.Score.Reloading)
+                _hud.DryFire(player);
+                if (Run.Score.RunActive && !Run.Score.ReloadingOf(player))
                     AudioNode.Instance?.Play(SoundBank.DryFire, 0.7f);
                 return;
             }
             _gunshot.PitchScale = (float)GD.RandRange(0.92, 1.08);
             _gunshot.Play();
             SpawnFlash(shot.FlashPoint.ToGodot(), shot.Hit);
-            _hud.ShotFired(shot.Hit);
+            _hud.ShotFired(shot.Hit, player);
         }
 
         /// <summary>Hands this exact run to the Unity build, which carries on from this moment.</summary>
@@ -175,7 +249,7 @@ namespace HyraxDefender
 
         void SpawnView(Actor actor)
         {
-            var view = _packed.TryGetValue(actor.Species, out var scene) ? scene.Instantiate<ActorView>() : CreatePodView();
+            var view = _packed.TryGetValue(actor.Species, out var scene) ? scene.Instantiate<ActorView>() : CreatePickupView(actor.Species);
             _actors.AddChild(view);
             if (actor.Kind != ActorKind.Bonus)
                 Toon.Apply(view, actor.Kind == ActorKind.Hyrax ? 0.012f : 0.022f);
@@ -194,28 +268,30 @@ namespace HyraxDefender
             }
         }
 
-        /// <summary>Golden acacia pod, built from primitives: a glowing gold capsule.</summary>
-        static ActorView CreatePodView()
+        /// <summary>A reward pickup built from primitives, each with its own colour and glow (a point light).</summary>
+        static ActorView CreatePickupView(Species species)
         {
-            var root = new ActorView { Name = "GoldenPod" };
-            var gold = new Color(1f, 0.78f, 0.15f);
-            var pod = new MeshInstance3D
+            (Color color, Vector3 size, PrimitiveMesh mesh) = species switch
             {
-                Mesh = new SphereMesh
-                {
-                    Radius = 0.5f,
-                    Height = 1f,
-                    Material = new StandardMaterial3D
-                    {
-                        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                        AlbedoColor = gold * 1.8f, // HDR: blooms
-                    },
-                },
-                Scale = new Vector3(0.55f, 0.55f, 1.1f),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Species.Marula => (new Color(0.75f, 0.85f, 0.2f), new Vector3(0.75f, 0.7f, 0.75f), (PrimitiveMesh)new SphereMesh { Radius = 0.5f, Height = 1f }),
+                Species.WaterGourd => (new Color(0.35f, 0.7f, 1f), new Vector3(0.6f, 0.95f, 0.6f), new CapsuleMesh { Radius = 0.5f, Height = 2f }),
+                Species.Whistle => (new Color(0.85f, 0.88f, 0.95f), new Vector3(0.35f, 0.5f, 0.35f), new CylinderMesh { TopRadius = 0.5f, BottomRadius = 0.5f, Height = 2f }),
+                _ => (new Color(1f, 0.78f, 0.15f), new Vector3(0.55f, 0.55f, 1.1f), new SphereMesh { Radius = 0.5f, Height = 1f }),
             };
-            root.AddChild(pod);
-            root.AddChild(new OmniLight3D { LightColor = new Color(1f, 0.8f, 0.3f), LightEnergy = 3f, OmniRange = 4f });
+            mesh.Material = new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                AlbedoColor = color * 1.8f, // HDR: blooms
+            };
+            var root = new ActorView { Name = species.ToString() };
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = mesh,
+                Scale = size,
+                RotationDegrees = species == Species.Whistle ? new Vector3(90f, 0f, 0f) : Vector3.Zero,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+            root.AddChild(new OmniLight3D { LightColor = color, LightEnergy = 3f, OmniRange = 4f });
             return root;
         }
 
@@ -350,6 +426,7 @@ namespace HyraxDefender
 
             var material = Toon.Material(Colors.White, MakeTexture(Textures.Rock(Run.Stage), 128),
                 triplanar: true, uvScale: new Vector3(0.35f, 0.35f, 0.35f), outline: 0.03f, rim: 0.2f, flat: true);
+            RockMaterial = material;
             // Chunky low-poly rocks: few-sided spheres and boxes with flat facets.
             PrimitiveMesh[] meshes =
             {

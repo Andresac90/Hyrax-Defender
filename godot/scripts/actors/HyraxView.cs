@@ -3,13 +3,14 @@ using Godot;
 namespace HyraxDefender
 {
     /// <summary>
-    /// Hyrax model: the body pops out of the burrow, ducks back and shrinks when captured;
+    /// Hyrax model: the body scurries out of its rock crevice, backs into it again and shrinks when captured;
     /// the head glances and nibbles, the eyes blink and the jaw opens on every call,
     /// baring the two tusks. All values come from the core.
     /// </summary>
     public partial class HyraxView : ActorView
     {
         Node3D _body, _head, _jaw, _eyeL, _eyeR, _earL, _earR, _tongue;
+        bool _refugeDressed;
 
         public override void _Ready()
         {
@@ -25,7 +26,8 @@ namespace HyraxDefender
             if (_body.FindChild("Burrow", true, false) is Node3D burrow)
             {
                 burrow.Reparent(this, false);
-                burrow.Transform = Transform3D.Identity;
+                // Same half turn as the Model node, so the rocks sit behind the hyrax (Godot's +Z).
+                burrow.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.Pi), Vector3.Zero);
             }
         }
 
@@ -33,7 +35,14 @@ namespace HyraxDefender
         {
             base.Sync();
             _body ??= GetNode<Node3D>("Body");
-            _body.Position = new Vector3(0f, Actor.BodyOffsetY, 0f);
+            // The refuge rocks wear the stage's own rock material, like every other rock.
+            if (!_refugeDressed && Level.RockMaterial != null && FindChild("Refuge", true, false) is MeshInstance3D refuge)
+            {
+                refuge.MaterialOverride = Level.RockMaterial;
+                _refugeDressed = true;
+            }
+            // Backing into the crevice: the model faces Godot's -Z, so "back" is +Z.
+            _body.Position = new Vector3(0f, Actor.BodyLift, Actor.HideBack);
             _body.Scale = Vector3.One * Actor.BodyScale;
             if (Actor is not Core.Hyrax hyrax)
                 return;

@@ -39,11 +39,14 @@ namespace HyraxDefender
             var stageList = _mainBox.GetNode<VBoxContainer>("StageList");
             foreach (StageDef stage in Stages.All)
             {
+                bool unlocked = Progression.IsUnlocked(stage); // beat Easy for Medium, Medium for Hard
                 var button = new Button
                 {
-                    Text = HudText.StageButton(stage, Session.Board.GetBest(stage.Id)),
+                    Text = unlocked ? $"{stage.Difficulty}: " + HudText.StageButton(stage, Session.Board.GetBest(stage.Id))
+                                    : HudText.Difficulty(stage, false),
                     TooltipText = stage.Description,
                     CustomMinimumSize = new Vector2(560, 64),
+                    Disabled = !unlocked,
                 };
                 button.AddThemeFontSizeOverride("font_size", 30);
                 button.Pressed += () =>
@@ -80,15 +83,12 @@ namespace HyraxDefender
                 GameSettings.Save();
                 AudioNode.Instance?.Play(SoundBank.Awawa[0], 0.7f);
             });
-            var shake = new CheckButton { Text = "Screen shake", ButtonPressed = GameSettings.ScreenShake };
-            shake.AddThemeFontSizeOverride("font_size", 26);
-            shake.Toggled += on => { GameSettings.ScreenShake = on; GameSettings.Save(); };
-            optionsBox.AddChild(shake);
+            AddToggle(optionsBox, "Music", GameSettings.MusicOn, on => GameSettings.MusicOn = on);
+            AddToggle(optionsBox, "Sound effects", GameSettings.SfxOn, on => GameSettings.SfxOn = on);
+            AddToggle(optionsBox, "Two players (co-op)", GameSettings.Players == 2, on => GameSettings.Players = on ? 2 : 1);
+            AddToggle(optionsBox, "Screen shake", GameSettings.ScreenShake, on => GameSettings.ScreenShake = on);
+            AddToggle(optionsBox, "AI debug view (F1)", GameSettings.AiDebug, on => GameSettings.AiDebug = on);
             optionsBox.AddChild(MenuButton("Back", () => ShowPanel(null)));
-
-            var credits = UiKit.Label(this, 18, new Color(1f, 1f, 1f, 0.6f));
-            credits.Text = HudText.Credits;
-            UiKit.Pin(credits, new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(900f, 30f));
 
             var badge = UiKit.Label(this, 22, new Color(1f, 1f, 1f, 0.75f), HorizontalAlignment.Left);
             badge.Text = "Running on GODOT";
@@ -155,6 +155,14 @@ namespace HyraxDefender
             var heading = UiKit.Label(box, 48, new Color(1f, 0.88f, 0.6f));
             heading.Text = title;
             return center;
+        }
+
+        static void AddToggle(VBoxContainer box, string caption, bool value, System.Action<bool> set)
+        {
+            var toggle = new CheckButton { Text = caption, ButtonPressed = value };
+            toggle.AddThemeFontSizeOverride("font_size", 26);
+            toggle.Toggled += on => { set(on); GameSettings.Save(); };
+            box.AddChild(toggle);
         }
 
         static void AddSlider(VBoxContainer box, string caption, float value, System.Action<float> changed)
@@ -320,7 +328,7 @@ namespace HyraxDefender
                 float blink = (t * 0.35f) % 1f < 0.035f ? 0.08f : 0.8f; // sleepy, half under the brows
                 if (eyeL != null) eyeL.Scale = new Vector3(1f, blink, 1f);
                 if (eyeR != null) eyeR.Scale = new Vector3(1f, blink, 1f);
-                float blep = (t * 0.13f) % 1f < 0.12f ? Mathf.Sin((t * 0.13f) % 1f / 0.12f * Mathf.Pi) : 0f;
+                float blep = (t * 0.22f) % 1f < 0.16f ? Mathf.Sin((t * 0.22f) % 1f / 0.16f * Mathf.Pi) : 0f;
                 if (jaw != null) jaw.Rotation = new Vector3(Mathf.Max(Mathf.Max(0f, Mathf.Sin(t * 0.9f)) > 0.97f ? 0.35f : 0f, blep * 0.15f), 0f, 0f);
                 if (_tongues[i] != null) _tongues[i].Scale = new Vector3(1f, 1f, Mathf.Max(blep, 0.05f));
             }

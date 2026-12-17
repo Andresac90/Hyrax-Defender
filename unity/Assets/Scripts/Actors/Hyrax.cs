@@ -3,7 +3,7 @@ using UnityEngine;
 namespace HyraxDefender
 {
     /// <summary>
-    /// Hyrax model (the shared hyrax.glb): the body pops out of the burrow, ducks back and
+    /// Hyrax model (the shared hyrax.glb): the body scurries out of its rock crevice, backs into it and
     /// shrinks when captured; the head glances and yawns, the eyes blink and the jaw opens
     /// on every call, baring the two tusks. All values come from the core, like the Godot HyraxView.
     /// </summary>
@@ -36,6 +36,11 @@ namespace HyraxDefender
                     case "EarL": _earL = part; break;
                     case "EarR": _earR = part; break;
                     case "Tongue": _tongue = part; break;
+                    case "Refuge":
+                        // The refuge rocks wear the stage's own rock material, like every other rock.
+                        if (Level.RockMaterial != null && part.GetComponent<Renderer>() is Renderer rocks)
+                            rocks.sharedMaterial = Level.RockMaterial;
+                        break;
                     case "Burrow":
                         // The burrow stays on the ground while the body pops in and out of it.
                         part.SetParent(transform, false);
@@ -50,7 +55,8 @@ namespace HyraxDefender
         public override void Sync()
         {
             base.Sync();
-            body.localPosition = new Vector3(0f, Actor.BodyOffsetY, 0f);
+            // Backing into the crevice: the model faces +Z, so "back" is -Z.
+            body.localPosition = new Vector3(0f, Actor.BodyLift, -Actor.HideBack);
             body.localScale = Vector3.one * Actor.BodyScale;
             if (!(Actor is Core.Hyrax hyrax))
                 return;

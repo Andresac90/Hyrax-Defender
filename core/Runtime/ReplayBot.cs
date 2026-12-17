@@ -58,6 +58,8 @@ namespace HyraxDefender.Core
                 if (actor.Kind == ActorKind.Hyrax || !actor.HitEnabled || !InFront(camera, actor.HitCenter))
                     continue;
                 float distance = Vec3.Distance(camera.Position, actor.HitCenter);
+                if (actor is Predator { State: Predator.Mode.Rushing })
+                    distance -= 100f; // like a person would: deal with the lunge first
                 if (distance < bestDistance)
                 {
                     best = actor;
@@ -76,8 +78,8 @@ namespace HyraxDefender.Core
             float along = Vec3.Dot(toPoint, camera.Forward);
             if (along < 2f || toPoint.Length > Run.ShotRange * 0.5f)
                 return false;
-            // Inside a cone a bit narrower than the 70 degree view, so the point is on screen.
-            return along / toPoint.Length > MathF.Cos(30f * MathF.PI / 180f);
+            // Inside the horizontal view (wider than the 70 degree vertical one), so the point is on screen.
+            return along / toPoint.Length > MathF.Cos(42f * MathF.PI / 180f);
         }
 
         /// <summary>One line that sums up a finished run; equal lines mean an identical game.</summary>

@@ -28,8 +28,15 @@ namespace HyraxDefender.Core
         public float Pitch { get; protected set; }
         /// <summary>Turn on top of Facing, in radians, clockwise seen from above (slither, spin, glances).</summary>
         public float YawOffset { get; protected set; }
-        /// <summary>Hyrax only: height of the body above or below its burrow.</summary>
+        /// <summary>
+        /// Hyrax only: 0 = out in the open, -1 = all the way back inside its rock crevice,
+        /// above 0 = hopping. Rock hyraxes don't dig; they scurry back into cracks between rocks.
+        /// </summary>
         public float BodyOffsetY { get; protected set; }
+        /// <summary>Hyrax only, for views: how far the body has backed into its crevice, in metres.</summary>
+        public float HideBack => MathF.Max(0f, -BodyOffsetY) * 1.25f;
+        /// <summary>Hyrax only, for views: body height (hops go up; scurrying back stays on the ground).</summary>
+        public float BodyLift => BodyOffsetY >= 0f ? BodyOffsetY : BodyOffsetY * 0.06f;
         /// <summary>Hyrax only: body scale (shrinks when captured).</summary>
         public float BodyScale { get; protected set; } = 1f;
         /// <summary>Rock: tumble angle. Eagle: wing-beat angle. Radians.</summary>
@@ -155,8 +162,11 @@ namespace HyraxDefender.Core
     }
 
     /// <summary>
-    /// A rock hyrax that pops out to forage, then darts back to safety.
+    /// A rock hyrax that pops out of its rock crevice to forage, then darts back to safety.
     /// Never shoot it: a stray flash-pellet spooks it and breaks the combo.
+    /// Its behaviour is a finite state machine:
+    ///   Emerging -> Foraging <-> Alarmed (a sentry: hears a predator, or a neighbour's alarm call)
+    ///   Foraging/Alarmed -> Safe (time's up, or the whistle) | Caught | Spooked.
     /// </summary>
     public sealed class Hyrax : Actor
     {
@@ -200,8 +210,25 @@ namespace HyraxDefender.Core
         /// <summary>Head size relative to the body (pups have big heads).</summary>
         public float LookHead { get; }
 
+        // ---- AI ----
+        /// <summary>Sentry hearing: predators (and other hyraxes' alarm calls) inside this radius.</summary>
+        public static readonly HearingSensor Hearing = new HearingSensor(13f);
+        public StateMachine<Hyrax> Brain { get; }
+        /// <summary>FSM state name, for the AI debug view.</summary>
+        public string StateName => Brain.CurrentName;
+        /// <summary>True in the Alarmed state: ears flat, head up, scanning (views use it).</summary>
+        public bool Alert => Brain.Is(SAlarmed);
+
+        static readonly State<Hyrax> SEmerging = new State<Hyrax>("Emerging", tick: (h, dt) => h.TickEmerging(dt));
+        static readonly State<Hyrax> SForaging = new State<Hyrax>("Foraging", tick: (h, dt) => h.TickForaging(dt));
+        static readonly State<Hyrax> SAlarmed = new State<Hyrax>("Alarmed", enter: h => h.EnterAlarmed(), tick: (h, dt) => h.TickAlarmed(dt));
+        static readonly State<Hyrax> SSafe = new State<Hyrax>("Safe");
+        static readonly State<Hyrax> SCaught = new State<Hyrax>("Caught");
+        static readonly State<Hyrax> SSpooked = new State<Hyrax>("Spooked");
+
         readonly float _exposureTime;
         readonly float _glancePhase;
+        float _quietFor;
         bool _gone, _called, _alarmed, _happy;
         float _callTime = -10f, _landTime = -1f;
         float _exitSquash = 1f;
@@ -220,9 +247,68 @@ namespace HyraxDefender.Core
                 : (0.94f + 0.1f * pick, 1f + 0.06f * pick, 1f);
             BodyOffsetY = -1f;
             _popTween = new Tween(0.16f, t => BodyOffsetY = -1f + Ease.BackOut(t));
+            Brain = new StateMachine<Hyrax>(this);
+            Brain.ChangeTo(SEmerging);
+        }
+
+        // ---------------- FSM states ----------------
+
+        void TickEmerging(float dt)
+        {
+            if (_popTween == null)
+                Brain.ChangeTo(SForaging);
+        }
+
+        void TickForaging(float dt)
+        {
+            if (HearsDanger())
+                Brain.ChangeTo(SAlarmed);
+            else
+                CheckSafe();
+        }
+
+        void EnterAlarmed()
+        {
+            _quietFor = 0f;
+            if (!_alarmed)
+            {
+                _alarmed = true;
+                Call(SoundBank.HyraxAlarm, 0.9f);
+                Run.ReportAlarm(Position); // neighbours hear it and go on alert too
+            }
+        }
+
+        void TickAlarmed(float dt)
+        {
+            _quietFor = HearsDanger() ? 0f : _quietFor + dt;
+            if (_quietFor > 1.5f)
+                Brain.ChangeTo(SForaging); // false alarm: back to nibbling
+            else
+                CheckSafe();
+        }
+
+        /// <summary>Sensor check: a hunting predator, or a neighbour's alarm call, within hearing.</summary>
+        bool HearsDanger()
+        {
+            if (Threatened)
+                return true;
+            foreach (var actor in Run.Actors)
+                if (actor is Predator p && p.State == Predator.Mode.Stalking && Hearing.Hears(Position, p.Position))
+                    return true;
+            return Run.HeardAlarm(Position, this);
+        }
+
+        void CheckSafe()
+        {
+            if (Age >= _exposureTime)
+                GoSafe();
         }
 
         public bool IsVulnerable => !_gone;
+
+        /// <summary>Its refuge rocks sit just behind it (away from the camera); predators walk around them.</summary>
+        public Vec3 RefugePoint => Position - Facing * 1.05f;
+        public const float RefugeRadius = 0.85f;
 
         void Call(string[] sounds, float volume)
         {
@@ -241,11 +327,11 @@ namespace HyraxDefender.Core
             // Ears: a quick flick now and then; perked and twitchy when in danger.
             float flick = (Age * 0.6f + _glancePhase * 0.37f) % 1f;
             EarFlick = flick < 0.07f ? MathF.Sin(flick / 0.07f * MathF.PI * 2f) * 0.3f : 0f;
-            if (Threatened)
-                EarFlick = -0.2f + MathF.Sin(Age * 30f) * 0.06f;
+            if (Alert)
+                EarFlick = -0.55f + MathF.Sin(Age * 30f) * 0.06f; // ears pinned flat: scared
             // Now and then a silly blep: the tongue pokes out and slides back in.
-            float blep = (Age * 0.16f + _glancePhase * 0.53f) % 1f;
-            TongueOut = !Threatened && blep < 0.12f ? MathF.Sin(blep / 0.12f * MathF.PI) : 0f;
+            float blep = (Age * 0.3f + _glancePhase * 0.53f) % 1f;
+            TongueOut = !Alert && blep < 0.18f ? MathF.Sin(blep / 0.18f * MathF.PI) : 0f;
             if (TongueOut > 0f)
                 MouthOpen = MathF.Max(MouthOpen, 0.18f * TongueOut);
             // Default look: a bit sleepy and unimpressed, eyes half under the brows.
@@ -259,14 +345,14 @@ namespace HyraxDefender.Core
             }
             if (_gone)
                 return;
-            // A curious head tilt that comes and goes.
             float tilt = MathF.Sin(Age * 0.8f + _glancePhase * 1.7f);
-            HeadRoll = Threatened ? 0f : tilt * tilt * tilt * 0.32f;
-            if (Threatened)
+            // Curious tilt, plus a derpy lean whenever the tongue is out.
+            HeadRoll = _happy ? 0.2f : Alert ? 0f : tilt * tilt * tilt * 0.32f + 0.22f * TongueOut;
+            if (Alert)
                 EyeOpen = 1.2f; // wide-eyed
             // Now and then a big, silly yawn that shows off the tusks.
             float yawn = (Age * 0.2f + _glancePhase * 0.31f) % 1f;
-            if (!Threatened && yawn < 0.14f)
+            if (!Alert && yawn < 0.14f)
             {
                 float y = MathF.Sin(yawn / 0.14f * MathF.PI);
                 MouthOpen = MathF.Max(MouthOpen, y);
@@ -276,7 +362,7 @@ namespace HyraxDefender.Core
                 HeadPitch = -0.4f * y;
                 return;
             }
-            if (Threatened)
+            if (Alert)
             {
                 // Alert: head up, scanning fast.
                 HeadYaw = MathF.Sin(Age * 5.5f + _glancePhase) * 0.7f;
@@ -299,11 +385,8 @@ namespace HyraxDefender.Core
                 Call(SoundBank.HyraxCalls, 0.75f);
                 Run.Effect(EffectKind.BurrowDirt, Position);
             }
-            if (Threatened && !_alarmed && !_gone)
-            {
-                _alarmed = true;
-                Call(SoundBank.HyraxAlarm, 0.9f);
-            }
+            if (!_gone)
+                Brain.Tick(dt);
             AnimateFace();
             if (_popTween != null)
             {
@@ -318,13 +401,19 @@ namespace HyraxDefender.Core
             if (!_gone && _popTween == null)
             {
                 // Alive and foraging: breathe, glance around, look nervous when hunted.
-                float speed = Threatened ? 3.2f : 1.4f;
-                YawOffset = MathF.Sin(Age * speed + _glancePhase) * (Threatened ? 0.3f : 0.18f);
-                BodyOffsetY = MathF.Abs(MathF.Sin(Age * (Threatened ? 14f : 6f))) * (Threatened ? 0.06f : 0.03f);
+                float speed = Alert ? 3.2f : 1.4f;
+                YawOffset = MathF.Sin(Age * speed + _glancePhase) * (Alert ? 0.3f : 0.18f);
+                BodyOffsetY = MathF.Abs(MathF.Sin(Age * (Alert ? 14f : 6f))) * (Alert ? 0.06f : 0.03f);
             }
             _exitTween?.Step(dt);
-            if (!_gone && Age >= _exposureTime && Resolve())
+        }
+
+        /// <summary>Darts back into its rocks, safe (time's up, or the team blew the whistle).</summary>
+        internal void GoSafe()
+        {
+            if (Resolve())
             {
+                Brain.ChangeTo(SSafe);
                 int points = Run.Score.HyraxSaved();
                 Run.Raise(FeedbackKind.Saved, Position + Vec3.Up * 1.2f, points);
                 Call(SoundBank.HyraxHappy, 0.8f);
@@ -347,6 +436,7 @@ namespace HyraxDefender.Core
         {
             if (!Resolve())
                 return;
+            Brain.ChangeTo(SCaught);
             Run.Score.HyraxCaptured();
             Run.Raise(FeedbackKind.Captured, Position + Vec3.Up * 1.2f, 0);
             Call(SoundBank.HyraxScream, 1f);
@@ -364,6 +454,7 @@ namespace HyraxDefender.Core
         {
             if (!Resolve())
                 return;
+            Brain.ChangeTo(SSpooked);
             int points = Run.Score.HyraxSpooked();
             Run.Raise(FeedbackKind.Spooked, Position + Vec3.Up * 1.2f, points);
             Call(SoundBank.HyraxSnort, 1f);
@@ -396,9 +487,9 @@ namespace HyraxDefender.Core
             float sinceLand = _landTime < 0f ? 10f : Age - _landTime;
             float wobble = -0.24f * MathF.Exp(-7f * sinceLand) * MathF.Cos(sinceLand * 22f);
             float breathe = 0.025f * MathF.Sin(Age * 3.2f + _glancePhase);
-            float shiver = Threatened ? 0.04f * MathF.Sin(Age * 47f) : 0f;
+            float shiver = Alert ? 0.04f * MathF.Sin(Age * 47f) : 0f;
             float yawn = (Age * 0.2f + _glancePhase * 0.31f) % 1f;
-            float stretch = !Threatened && yawn < 0.14f ? 0.1f * MathF.Sin(yawn / 0.14f * MathF.PI) : 0f;
+            float stretch = !Alert && yawn < 0.14f ? 0.1f * MathF.Sin(yawn / 0.14f * MathF.PI) : 0f;
             Squash = 1f + wobble + breathe + shiver + stretch;
         }
 
@@ -414,14 +505,19 @@ namespace HyraxDefender.Core
     }
 
     /// <summary>
-    /// A predator that stalks a hyrax. Tag it and it flees. Some break off and rush the
-    /// screen instead: tag them before RushTimeLimit runs out or the player loses a life.
+    /// A predator that hunts a hyrax. Its decisions come from a behaviour tree, fed by its
+    /// sensors (vision cone, near-miss feel); ground predators walk an A* path around rocks,
+    /// birds in a flock steer with boids rules. Tag it and it flees. Some break off and rush
+    /// the screen instead: tag them before RushTimeLimit runs out or the team loses a life.
     /// </summary>
     public sealed class Predator : Actor
     {
         public enum Mode { Stalking, Rushing, Fleeing }
 
         const float CatchDistance = 0.5f;
+        const float RepathInterval = 0.5f;
+        const float DodgeTime = 0.38f, DodgeCooldown = 1.1f;
+        public const float WalkerRadius = 0.45f;
 
         public override ActorKind Kind => ActorKind.Predator;
         public override HitShape Hit => Stats.Hit;
@@ -431,56 +527,218 @@ namespace HyraxDefender.Core
         /// <summary>0..1 progress of a rush toward the screen (for a growing warning).</summary>
         public float RushProgress { get; private set; }
 
+        // ---- AI, readable by views for the debug overlay ----
+        /// <summary>Behaviour tree leaf that ran last step ("Chase", "Dodge", "Search"...).</summary>
+        public string Brain { get; private set; } = "Spawn";
+        /// <summary>Current velocity (boids use their neighbours' velocities).</summary>
+        public Vec3 Velocity { get; private set; }
+        /// <summary>The A* path a ground predator is following.</summary>
+        public PathFollower Path { get; } = new PathFollower();
+        public VisionSensor Vision { get; } = new VisionSensor(26f, 65f);
+        /// <summary>The flock this bird hunts with, or null.</summary>
+        public Flock Flock { get; }
+        public bool Dodging => _dodgeLeft > 0f;
+        public Vec3 DodgeDirection { get; private set; }
+        public Hyrax Prey => _prey;
+
+        static readonly Action<Predator, string> Mark = (p, leaf) => p.Brain = leaf;
+        /// <summary>
+        /// The decision tree, shared by every predator (checked top to bottom each step):
+        ///   Evade    - a pellet just whizzed past: dodge sideways (if the dice say so)
+        ///   Give up  - the prey is safe in its rocks: retreat
+        ///   Rush     - close enough and bold: lunge at the players
+        ///   Chase    - prey in sight: path-follow (ground) or flock/seek (birds) to it
+        ///   Search   - lost sight: go to where it was last seen
+        /// </summary>
+        static readonly BtNode<Predator> Tree = new BtSelector<Predator>("Root",
+            new BtSequence<Predator>("Evade",
+                new BtCondition<Predator>("Near miss?", p => p.SenseNearMiss()),
+                new BtAction<Predator>("Dodge", (p, dt) => p.Dodge(dt), Mark)),
+            new BtSequence<Predator>("Give up",
+                new BtCondition<Predator>("Prey safe?", p => p._prey.Removed || !p._prey.IsVulnerable),
+                new BtAction<Predator>("Retreat", (p, dt) => { p.Flee(); return BtStatus.Success; }, Mark)),
+            new BtSequence<Predator>("Rush",
+                new BtCondition<Predator>("Close and bold?", p => p.WillRush && p.DistanceToStrike <= p._rushTriggerDistance),
+                new BtAction<Predator>("Rush", (p, dt) => { p.StartRush(); return BtStatus.Success; }, Mark)),
+            new BtSequence<Predator>("Chase",
+                new BtCondition<Predator>("Sees prey?", p => p.SeesPrey()),
+                new BtAction<Predator>("Chase", (p, dt) => p.Chase(dt), Mark)),
+            new BtAction<Predator>("Search", (p, dt) => p.Search(dt), Mark));
+
         readonly Hyrax _prey;
         readonly float _rushTriggerDistance;
-        Vec3 _rushFrom;
-        float _rushElapsed;
-        float _gait;
+        readonly float _fullScale;
+        Vec3 _rushFrom, _lastSeen;
+        float _rushElapsed, _gait, _repathIn, _dodgeLeft, _dodgeCooldown;
         bool _called;
         Tween _fleeTween;
 
-        internal Predator(Run run, Species species, Vec3 position, Hyrax prey, bool willRush)
+        internal Predator(Run run, Species species, Vec3 position, Hyrax prey, bool willRush,
+            PredatorStats stats = null, Flock flock = null, float scale = 1f)
             : base(run, species, position)
         {
-            Stats = SpeciesCatalog.Predator(species);
+            Stats = stats ?? SpeciesCatalog.Predator(species);
+            Flock = flock;
+            _fullScale = scale;
             _prey = prey;
             WillRush = willRush && Stats.CanRush;
             // Rushers break off halfway to their prey.
             _rushTriggerDistance = Vec3.Distance(position, StrikePoint) * 0.5f;
+            _lastSeen = prey.Position;
             FaceToward(StrikePoint);
             prey.Resolved += OnPreyResolved;
             prey.Threatened = true;
             // Pop in instead of appearing at full size.
-            _baseScale = 0.2f;
+            _baseScale = 0.2f * scale;
         }
 
         Vec3 StrikePoint => _prey.Position + Vec3.Up * Stats.StrikeHeight;
+        float DistanceToStrike => Vec3.Distance(Position, StrikePoint);
 
         protected override void Step(float dt)
         {
             if (!_called)
             {
                 _called = true;
-                Run.Sound(Run.PickSpeciesCall(Species), Position, 0.8f);
+                Run.Sound(Run.PickSpeciesCall(Species), Position, Flock != null ? 0.55f : 0.8f);
                 if (!Stats.Flies)
                     Run.Effect(EffectKind.DustPuff, Position);
             }
-            if (State != Mode.Fleeing && _baseScale < 1f)
-                _baseScale = MathF.Min(1f, _baseScale + dt * 6f);
+            if (State != Mode.Fleeing && _baseScale < _fullScale)
+                _baseScale = MathF.Min(_fullScale, _baseScale + dt * 6f);
+            _dodgeCooldown = MathF.Max(0f, _dodgeCooldown - dt);
             switch (State)
             {
-                case Mode.Stalking: Stalk(dt); break;
+                case Mode.Stalking: Tree.Tick(this, dt); break;
                 case Mode.Rushing: Rush(dt); break;
                 case Mode.Fleeing: _fleeTween?.Step(dt); break;
             }
             Animate(dt);
         }
 
+        // ---------------- Sensors ----------------
+
+        bool SeesPrey()
+        {
+            if (!Vision.CanSee(Position, Facing, _prey.Position))
+                return false;
+            _lastSeen = _prey.Position;
+            return true;
+        }
+
+        /// <summary>True while dodging, or when a pellet just passed close by and the dice say evade.</summary>
+        bool SenseNearMiss()
+        {
+            if (_dodgeLeft > 0f)
+                return true;
+            if (_dodgeCooldown > 0f || Stats.Flies && Flock == null)
+                return false; // lone eagles are committed to the dive
+            float margin = (Hit.IsBox ? MathF.Max(Hit.Size.X, Hit.Size.Y) : Hit.Radius * 2f) + 0.9f;
+            foreach (var shot in Run.RecentShots)
+            {
+                if (shot.Hit == this || !NearMissSensor.Felt(shot, HitCenter, margin))
+                    continue;
+                if (!Run.Roll(Run.Stage.EvadeChance))
+                {
+                    _dodgeCooldown = DodgeCooldown; // brave this time
+                    return false;
+                }
+                Vec3 across = Vec3.Cross(Vec3.Up, shot.Direction.Flat.Normalized);
+                // Jump away from the side the pellet passed on.
+                Vec3 closest = shot.Origin + shot.Direction * Vec3.Dot(HitCenter - shot.Origin, shot.Direction);
+                float side = Vec3.Dot(HitCenter - closest, across) >= 0f ? 1f : -1f;
+                DodgeDirection = across * side;
+                _dodgeLeft = DodgeTime;
+                Run.Raise(FeedbackKind.Dodged, HitCenter + Vec3.Up * 0.8f, 0);
+                Run.Sound("miss", Position, 0.5f, true, 1.4f);
+                return true;
+            }
+            return false;
+        }
+
+        // ---------------- Behaviour tree actions ----------------
+
+        BtStatus Dodge(float dt)
+        {
+            _dodgeLeft -= dt;
+            Position += DodgeDirection * Stats.Speed * 1.8f * dt;
+            Velocity = DodgeDirection * Stats.Speed * 1.8f;
+            VisualOffsetY = MathF.Sin(Ease.Clamp01(1f - _dodgeLeft / DodgeTime) * MathF.PI) * 0.6f;
+            if (_dodgeLeft > 0f)
+                return BtStatus.Running;
+            _dodgeCooldown = DodgeCooldown;
+            _repathIn = 0f; // the old path is stale now
+            return BtStatus.Success;
+        }
+
+        BtStatus Chase(float dt)
+        {
+            Vec3 goal = StrikePoint;
+            Vec3 before = Position;
+            if (Stats.Flies)
+                Fly(goal, dt);
+            else
+                Walk(goal, dt);
+            Velocity = (Position - before) / dt;
+            if (Vec3.Distance(Position, goal) <= CatchDistance)
+            {
+                _prey.Capture();
+                Flee();
+            }
+            return BtStatus.Running;
+        }
+
+        BtStatus Search(float dt)
+        {
+            // Head to where the prey was last seen, sniffing around (turning) on the way.
+            Vec3 target = _lastSeen + Vec3.Up * Stats.StrikeHeight;
+            Position = Vec3.MoveToward(Position, target, Stats.Speed * 0.6f * dt);
+            Facing = new Vec3(MathF.Sin(Age * 3f), 0f, MathF.Cos(Age * 3f)) * 0.5f + (target - Position).Flat.Normalized;
+            Facing = Facing.Normalized;
+            return BtStatus.Running;
+        }
+
+        /// <summary>Ground predators: A* around rocks and refuges, then follow the path.</summary>
+        void Walk(Vec3 goal, float dt)
+        {
+            _repathIn -= dt;
+            if (_repathIn <= 0f || Path.Done)
+            {
+                _repathIn = RepathInterval;
+                Path.SetPath(NavGrid.FindPath(Position, goal, Run.ObstaclesFor(_prey), WalkerRadius));
+            }
+            Vec3 next = Path.Follow(Position, Stats.Speed, dt, Position.Y);
+            // Ease the height toward the strike point (snakes rear up, cats crouch).
+            float y = Position.Y + (goal.Y - Position.Y) * MathF.Min(1f, dt * 3f);
+            Position = next.WithY(y);
+            FaceToward(Path.CurrentTarget(goal));
+        }
+
+        /// <summary>Birds: a lone eagle seeks straight in; a flock member steers with the boids rules.</summary>
+        void Fly(Vec3 goal, float dt)
+        {
+            float distance = Vec3.Distance(Position, goal);
+            if (Flock == null || distance < 3.5f)
+            {
+                // Seek (and arrive): the final dive is straight in.
+                Position = Vec3.MoveToward(Position, goal, Stats.Speed * dt);
+                FaceToward(goal);
+                return;
+            }
+            Vec3 steer = Flock.Steer(this, goal, Stats.Speed);
+            Vec3 velocity = Velocity + steer * (3f * dt);
+            if (velocity.Length > Stats.Speed)
+                velocity = velocity.Normalized * Stats.Speed;
+            Position += velocity * dt;
+            if (velocity.Flat.LengthSquared > 0.01f)
+                Facing = velocity.Flat.Normalized;
+        }
+
         void Animate(float dt)
         {
             if (State == Mode.Fleeing)
                 return;
-            float pace = State == Mode.Rushing ? 2.2f : 1f;
+            float pace = State == Mode.Rushing ? 2.2f : Dodging ? 2f : 1f;
             _gait += dt * Stats.Speed * 2.4f * pace;
             switch (Species)
             {
@@ -494,7 +752,8 @@ namespace HyraxDefender.Core
                     Pitch = State == Mode.Rushing ? -0.25f : 0f; // rears up to strike
                     break;
                 default:
-                    VisualOffsetY = MathF.Abs(MathF.Sin(_gait)) * 0.18f; // gallop
+                    if (!Dodging)
+                        VisualOffsetY = MathF.Abs(MathF.Sin(_gait)) * 0.18f; // gallop
                     Pitch = (State == Mode.Rushing ? 0.22f : 0.05f) + MathF.Sin(_gait * 2f) * 0.05f;
                     break;
             }
@@ -510,28 +769,6 @@ namespace HyraxDefender.Core
                 rushing ? FeedbackKind.RushStopped : FeedbackKind.Tagged);
             PunchScale();
             Flee();
-        }
-
-        void Stalk(float dt)
-        {
-            if (_prey.Removed)
-            {
-                Flee();
-                return;
-            }
-            Vec3 goal = StrikePoint;
-            FaceToward(goal);
-            Position = Vec3.MoveToward(Position, goal, Stats.Speed * dt);
-            float distance = Vec3.Distance(Position, goal);
-            if (WillRush && distance <= _rushTriggerDistance)
-            {
-                StartRush();
-            }
-            else if (distance <= CatchDistance)
-            {
-                _prey.Capture();
-                Flee();
-            }
         }
 
         void StartRush()
@@ -550,6 +787,7 @@ namespace HyraxDefender.Core
 
         void Rush(float dt)
         {
+            Brain = "Rush";
             _rushElapsed += dt;
             float t = Ease.Clamp01(_rushElapsed / Stats.RushTimeLimit);
             RushProgress = t;
@@ -568,11 +806,13 @@ namespace HyraxDefender.Core
             }
         }
 
-        void Flee()
+        /// <summary>Runs off (tagged, prey gone, or scared by the whistle).</summary>
+        internal void Flee()
         {
             if (State == Mode.Fleeing)
                 return;
             State = Mode.Fleeing;
+            Brain = "Flee";
             HitEnabled = false;
             _prey.Resolved -= OnPreyResolved;
             _prey.Threatened = false;
@@ -580,14 +820,14 @@ namespace HyraxDefender.Core
             if (Stats.Flies)
                 away += Vec3.Up * 6f;
             Vec3 from = Position, to = Position + away;
-            float startYaw = YawOffset;
+            float startYaw = YawOffset, startScale = _baseScale;
             _fleeTween = new Tween(0.45f, t =>
             {
                 Position = Vec3.Lerp(from, to, t);
                 VisualOffsetY = 4f * t * (1f - t) * 1.2f; // startled leap
                 YawOffset = startYaw + t * t * 9f;        // spin away
                 Pitch = -0.3f * (1f - t);
-                _baseScale = 1f + (0.05f - 1f) * t * t;
+                _baseScale = startScale * (1f + (0.05f - 1f) * t * t);
             }, () => Removed = true);
         }
 
@@ -678,22 +918,25 @@ namespace HyraxDefender.Core
     }
 
     /// <summary>
-    /// Bonus target: a golden acacia pod tossed across the view. Shoot it for an extra
-    /// life (or, with full lives, bonus points), plus a free instant reload.
+    /// A random reward tossed across the view: golden pod (life), marula fruit (points),
+    /// water gourd (bottomless ammo) or alarm whistle (power-up for the inventory).
+    /// Shoot it to collect. Which one appears is rolled with weighted probabilities.
     /// </summary>
-    public sealed class GoldenPod : Actor
+    public sealed class Pickup : Actor
     {
         const float Gravity = 6f;
 
         public override ActorKind Kind => ActorKind.Bonus;
         public override HitShape Hit => SpeciesCatalog.PodHit;
+        public PickupKind Reward { get; }
 
         readonly Vec3 _start, _velocity;
         bool _done;
         Tween _popTween;
 
-        internal GoldenPod(Run run, Vec3 start, Vec3 velocity) : base(run, Species.GoldenPod, start)
+        internal Pickup(Run run, PickupKind reward, Vec3 start, Vec3 velocity) : base(run, SpeciesCatalog.ToSpecies(reward), start)
         {
+            Reward = reward;
             _start = start;
             _velocity = velocity;
             Facing = velocity.Flat.LengthSquared > 0.0001f ? velocity.Flat.Normalized : Vec3.Forward;
@@ -720,7 +963,7 @@ namespace HyraxDefender.Core
                 return;
             _done = true;
             HitEnabled = false;
-            Run.CollectPod(this, hitPoint);
+            Run.CollectPickup(this, hitPoint);
             PunchScale(0.9f);
             _popTween = new Tween(0.22f, t => _baseScale = 1f + 0.8f * t - 1.79f * t * t, () => Removed = true);
         }

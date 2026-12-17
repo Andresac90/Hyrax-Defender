@@ -109,8 +109,8 @@ namespace HyraxDefender
 
         void ApplyVolumes()
         {
-            AudioServer.SetBusVolumeDb(_musicBus, GameSettings.ToDecibels(GameSettings.MusicVolume * 0.8f));
-            AudioServer.SetBusVolumeDb(_sfxBus, GameSettings.ToDecibels(GameSettings.SfxVolume));
+            AudioServer.SetBusVolumeDb(_musicBus, GameSettings.ToDecibels(GameSettings.EffectiveMusic * 0.8f));
+            AudioServer.SetBusVolumeDb(_sfxBus, GameSettings.ToDecibels(GameSettings.EffectiveSfx));
         }
 
         /// <summary>Plays a 2D sound (UI, hits, set pieces).</summary>

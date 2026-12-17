@@ -14,8 +14,10 @@ namespace HyraxDefender
         const float TickLength = 12f;
         const float Thickness = 2f;
         const int Segments = 32;
-        static readonly Color ColorReady = Color.white;
         static readonly Color ColorEmpty = new Color(1f, 0.3f, 0.2f);
+
+        /// <summary>Colour when loaded: white for player 1, orange for player 2.</summary>
+        public Color Ready = Color.white;
 
         bool _empty;
 
@@ -26,7 +28,7 @@ namespace HyraxDefender
             set
             {
                 _empty = value;
-                color = value ? ColorEmpty : ColorReady;
+                color = value ? ColorEmpty : Ready;
             }
         }
 

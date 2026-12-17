@@ -23,6 +23,13 @@ namespace HyraxDefender.Core
         public int LivesLeft;
         /// <summary>Letter grade: S, A, B, C or D.</summary>
         public string Grade = "D";
+        public string Difficulty = "";
+        /// <summary>Players in the run (1, or 2 in co-op), with each one's points and accuracy.</summary>
+        public int Players = 1;
+        public int[] PlayerPoints = new int[2];
+        public float[] PlayerAccuracy = new float[2];
+        /// <summary>Name of the difficulty this clear unlocked ("Medium", "Hard"), or null.</summary>
+        public string Unlocked;
     }
 
     /// <summary>Score, combo, lives, ammo and run statistics. Views listen to its events.</summary>
@@ -49,16 +56,31 @@ namespace HyraxDefender.Core
         public event Action Damaged;
         public event Action RushStarted;
         public event Action<RunResults> RunEnded;
+        /// <summary>Pellets changed for one player (0 or 1): player, ammo, max.</summary>
+        public event Action<int, int, int> PlayerAmmoChanged;
+        /// <summary>Reload started or finished for one player.</summary>
+        public event Action<int, bool> PlayerReloadChanged;
 
         public bool RunActive { get; private set; }
         public int Score { get; private set; }
         public int Combo { get; private set; }
         public int MaxCombo { get; private set; }
         public int Lives { get; private set; } = MaxLives;
-        public int Ammo { get; private set; } = MaxAmmo;
-        public bool Reloading { get; private set; }
-        public int ShotsFired { get; private set; }
-        public int ShotsHit { get; private set; }
+        /// <summary>Player 1's pellets (see AmmoOf for player 2).</summary>
+        public int Ammo => _ammo[0];
+        public bool Reloading => _reloading[0];
+        public int ShotsFired => _shots[0] + _shots[1];
+        public int ShotsHit => _hits[0] + _hits[1];
+        public int Players { get; }
+        public int AmmoOf(int player) => _ammo[player];
+        public bool ReloadingOf(int player) => _reloading[player];
+        public int PointsOf(int player) => _points[player];
+        /// <summary>Alarm whistles in the team's inventory (power-up, used any time).</summary>
+        public int Whistles { get; private set; }
+        public const int MaxWhistles = 2;
+        /// <summary>Simulated time until which pellets are free (water gourd).</summary>
+        public float BottomlessUntil { get; private set; } = -1f;
+        public bool Bottomless(float now) => now < BottomlessUntil;
         public int HyraxesSpawned { get; private set; }
         public int HyraxesSaved { get; private set; }
         public int HyraxesCaptured { get; private set; }
@@ -66,12 +88,17 @@ namespace HyraxDefender.Core
 
         readonly StageDef _stage;
         readonly HighScores _highScores;
-        float _reloadDoneAt = -1f;
+        readonly int[] _ammo = { MaxAmmo, MaxAmmo };
+        readonly bool[] _reloading = new bool[2];
+        readonly float[] _reloadDoneAt = { -1f, -1f };
+        readonly int[] _shots = new int[2], _hits = new int[2], _points = new int[2];
+        float _now;
 
-        internal ScoreKeeper(StageDef stage, HighScores highScores)
+        internal ScoreKeeper(StageDef stage, HighScores highScores, int players = 1)
         {
             _stage = stage;
             _highScores = highScores;
+            Players = Math.Clamp(players, 1, 2);
         }
 
         public int Multiplier => Math.Min(1 + Combo / ComboPerMultiplier, MaxMultiplier);
@@ -85,36 +112,81 @@ namespace HyraxDefender.Core
             LivesChanged?.Invoke(Lives);
             AmmoChanged?.Invoke(Ammo, MaxAmmo);
             ReloadStateChanged?.Invoke(Reloading);
+            for (int p = 0; p < Players; p++)
+            {
+                PlayerAmmoChanged?.Invoke(p, _ammo[p], MaxAmmo);
+                PlayerReloadChanged?.Invoke(p, _reloading[p]);
+            }
         }
 
         /// <summary>Spends one flash-pellet. False if the player can't shoot right now.</summary>
-        internal bool TryFire()
+        internal bool TryFire(int player = 0)
         {
-            if (!RunActive || Reloading || Ammo <= 0)
+            if (!RunActive || player >= Players || _reloading[player] || _ammo[player] <= 0)
                 return false;
-            Ammo--;
-            ShotsFired++;
-            AmmoChanged?.Invoke(Ammo, MaxAmmo);
+            if (!Bottomless(_now))
+                _ammo[player]--;
+            _shots[player]++;
+            EmitAmmo(player);
             return true;
         }
 
-        internal void StartReload(float now)
+        internal void StartReload(float now, int player = 0)
         {
-            if (!RunActive || Reloading || Ammo == MaxAmmo)
+            if (!RunActive || player >= Players || _reloading[player] || _ammo[player] == MaxAmmo)
                 return;
-            Reloading = true;
-            _reloadDoneAt = now + ReloadTime;
-            ReloadStateChanged?.Invoke(true);
+            _reloading[player] = true;
+            _reloadDoneAt[player] = now + ReloadTime;
+            EmitReload(player);
         }
 
         internal void Step(float now)
         {
-            if (!Reloading || now < _reloadDoneAt || !RunActive)
+            _now = now;
+            if (!RunActive)
                 return;
-            Reloading = false;
-            Ammo = MaxAmmo;
-            ReloadStateChanged?.Invoke(false);
-            AmmoChanged?.Invoke(Ammo, MaxAmmo);
+            for (int p = 0; p < Players; p++)
+            {
+                if (!_reloading[p] || now < _reloadDoneAt[p])
+                    continue;
+                _reloading[p] = false;
+                _ammo[p] = MaxAmmo;
+                EmitReload(p);
+                EmitAmmo(p);
+            }
+        }
+
+        void EmitAmmo(int player)
+        {
+            if (player == 0)
+                AmmoChanged?.Invoke(_ammo[0], MaxAmmo);
+            PlayerAmmoChanged?.Invoke(player, _ammo[player], MaxAmmo);
+        }
+
+        void EmitReload(int player)
+        {
+            if (player == 0)
+                ReloadStateChanged?.Invoke(_reloading[0]);
+            PlayerReloadChanged?.Invoke(player, _reloading[player]);
+        }
+
+        /// <summary>Water gourd: free pellets for a few seconds.</summary>
+        internal void StartBottomless(float now, float seconds) => BottomlessUntil = now + seconds;
+
+        internal bool AddWhistle()
+        {
+            if (!RunActive || Whistles >= MaxWhistles)
+                return false;
+            Whistles++;
+            return true;
+        }
+
+        internal bool TryUseWhistle()
+        {
+            if (!RunActive || Whistles <= 0)
+                return false;
+            Whistles--;
+            return true;
         }
 
         internal void Miss()
@@ -123,14 +195,16 @@ namespace HyraxDefender.Core
                 BreakCombo();
         }
 
-        /// <summary>A threat was tagged. Returns the points awarded.</summary>
-        internal int Tag(int points)
+        /// <summary>A threat (or pickup) was tagged by a player. Returns the points awarded.</summary>
+        internal int Tag(int points, int player = 0)
         {
             if (!RunActive)
                 return 0;
-            ShotsHit++;
+            _hits[Math.Clamp(player, 0, 1)]++;
             AddCombo();
-            return AddScore(points * Multiplier);
+            int awarded = AddScore(points * Multiplier);
+            _points[Math.Clamp(player, 0, 1)] += awarded;
+            return awarded;
         }
 
         internal void HyraxSpawned()
@@ -185,18 +259,21 @@ namespace HyraxDefender.Core
             return true;
         }
 
-        /// <summary>Instantly refills the flash-pellets (and cancels a reload in progress).</summary>
+        /// <summary>Instantly refills every player's flash-pellets (and cancels reloads in progress).</summary>
         internal void RefillAmmo()
         {
             if (!RunActive)
                 return;
-            if (Reloading)
+            for (int p = 0; p < Players; p++)
             {
-                Reloading = false;
-                ReloadStateChanged?.Invoke(false);
+                if (_reloading[p])
+                {
+                    _reloading[p] = false;
+                    EmitReload(p);
+                }
+                _ammo[p] = MaxAmmo;
+                EmitAmmo(p);
             }
-            Ammo = MaxAmmo;
-            AmmoChanged?.Invoke(Ammo, MaxAmmo);
         }
 
         /// <summary>Letter grade from saves, accuracy and lives left; a failed stage is C at best.</summary>
@@ -234,7 +311,16 @@ namespace HyraxDefender.Core
                 Spawned = HyraxesSpawned,
                 SaveBonus = HyraxesSaved * SaveBonusPer,
                 LivesLeft = Lives,
+                Difficulty = _stage.Difficulty,
+                Players = Players,
             };
+            for (int p = 0; p < 2; p++)
+            {
+                results.PlayerPoints[p] = _points[p];
+                results.PlayerAccuracy[p] = _shots[p] == 0 ? 0f : (float)_hits[p] / _shots[p];
+            }
+            if (cleared && _highScores != null) // bot and test runs never unlock anything
+                results.Unlocked = Progression.RecordClear(_stage);
             results.Grade = GradeFor(results);
             results.FinalScore = results.Score + results.AccuracyBonus + results.ComboBonus + results.SaveBonus;
             if (_highScores != null && results.FinalScore > 0)
@@ -266,6 +352,11 @@ namespace HyraxDefender.Core
             LivesChanged?.Invoke(Lives);
             AmmoChanged?.Invoke(Ammo, MaxAmmo);
             ReloadStateChanged?.Invoke(Reloading);
+            for (int p = 0; p < Players; p++)
+            {
+                PlayerAmmoChanged?.Invoke(p, _ammo[p], MaxAmmo);
+                PlayerReloadChanged?.Invoke(p, _reloading[p]);
+            }
         }
 
         void AddCombo()

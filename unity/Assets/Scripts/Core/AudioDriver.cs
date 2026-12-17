@@ -80,8 +80,8 @@ namespace HyraxDefender
             return clip;
         }
 
-        static float Sfx => GameSettings.SfxVolume;
-        static float Music => GameSettings.MusicVolume * 0.8f;
+        static float Sfx => GameSettings.EffectiveSfx;
+        static float Music => GameSettings.EffectiveMusic * 0.8f;
 
         public void Play(string name, float volume = 1f, float pitch = 1f)
         {

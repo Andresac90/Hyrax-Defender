@@ -18,30 +18,53 @@ namespace HyraxDefender.Core
 
         public int VertexCount => Positions.Count;
 
-        /// <summary>A squashed low-poly ball; normals point out from the centre so outlines stay closed.</summary>
+        /// <summary>
+        /// A squashed low-poly ball, flat-shaded like every other prop in the game: each facet
+        /// gets its own vertices, normal and colour (sampled at the facet's middle).
+        /// </summary>
         public void Ball(Vec3 center, Vec3 radius, int segments, int rings, Func<Vec3, Rgb> color)
         {
-            int start = Positions.Count;
+            var grid = new Vec3[rings + 1, segments + 1];
             for (int r = 0; r <= rings; r++)
             {
                 float v = MathF.PI * r / rings;
                 for (int s = 0; s <= segments; s++)
                 {
                     float u = 2f * MathF.PI * s / segments;
-                    var n = new Vec3(MathF.Sin(v) * MathF.Cos(u), MathF.Cos(v), MathF.Sin(v) * MathF.Sin(u));
-                    Positions.Add(center + new Vec3(n.X * radius.X, n.Y * radius.Y, n.Z * radius.Z));
-                    Normals.Add(new Vec3(n.X / radius.X, n.Y / radius.Y, n.Z / radius.Z).Normalized);
-                    Colors.Add(color(n));
+                    grid[r, s] = new Vec3(MathF.Sin(v) * MathF.Cos(u), MathF.Cos(v), MathF.Sin(v) * MathF.Sin(u));
                 }
             }
-            int row = segments + 1;
             for (int r = 0; r < rings; r++)
                 for (int s = 0; s < segments; s++)
                 {
-                    int a = start + r * row + s, b = a + row;
-                    Triangle(a, a + 1, b, center);
-                    Triangle(b, a + 1, b + 1, center);
+                    Vec3 a = grid[r, s], b = grid[r, s + 1], c = grid[r + 1, s], d = grid[r + 1, s + 1];
+                    if (r > 0)
+                        Facet(center, radius, a, b, c, color);
+                    if (r < rings - 1)
+                        Facet(center, radius, c, b, d, color);
                 }
+        }
+
+        void Facet(Vec3 center, Vec3 radius, Vec3 na, Vec3 nb, Vec3 nc, Func<Vec3, Rgb> color)
+        {
+            Vec3 Scale(Vec3 n) => center + new Vec3(n.X * radius.X, n.Y * radius.Y, n.Z * radius.Z);
+            Vec3 pa = Scale(na), pb = Scale(nb), pc = Scale(nc);
+            Vec3 normal = Vec3.Cross(pb - pa, pc - pa);
+            if (normal.LengthSquared < 1e-12f)
+                return;
+            Vec3 middle = (pa + pb + pc) / 3f;
+            if (Vec3.Dot(normal, middle - center) < 0f)
+                normal = normal * -1f;
+            normal = normal.Normalized;
+            Rgb shade = color(((na + nb + nc) / 3f).Normalized);
+            int start = Positions.Count;
+            foreach (var p in new[] { pa, pb, pc })
+            {
+                Positions.Add(p);
+                Normals.Add(normal);
+                Colors.Add(shade);
+            }
+            Triangle(start, start + 1, start + 2, center);
         }
 
         /// <summary>A thin pointed blade (three-sided cone) from base to tip.</summary>
@@ -79,7 +102,7 @@ namespace HyraxDefender.Core
     }
 
     /// <summary>
-    /// The cute dressing on top of the gameplay props: tufts of grass, flower patches,
+    /// The low-poly dressing on top of the gameplay props: tufts of grass, flower patches,
     /// round bushes and puffy clouds. Its own random stream, so it never changes a run.
     /// </summary>
     public static class Decor
@@ -213,7 +236,7 @@ namespace HyraxDefender.Core
                     float x = (k - (puffs - 1) * 0.5f) * size * 0.75f;
                     float r = size * (k == puffs / 2 ? 1.1f : rng.Range(0.6f, 0.9f));
                     var c = center + new Vec3(x, r * 0.25f, rng.Range(-0.3f, 0.3f) * size);
-                    mesh.Ball(c, new Vec3(r, r * 0.8f, r), 12, 7, n => Rgb.Lerp(bottom, top, Ease.Clamp01(n.Y * 0.9f + 0.55f)));
+                    mesh.Ball(c, new Vec3(r, r * 0.8f, r), 9, 6, n => Rgb.Lerp(bottom, top, Ease.Clamp01(n.Y * 0.9f + 0.55f)));
                 }
             }
             return mesh;

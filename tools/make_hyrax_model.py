@@ -41,12 +41,12 @@ OUTPUTS = [
 # Proportions from rock hyrax photos, pushed a little toward a cartoon: a chunky low loaf
 # with no real neck, a blunt snout with a big black nose, small round ears, heavy brows
 # over small dark eyes (that sleepy, grumpy look), and two pointed fangs.
-HEAD_PIVOT = np.array([0.0, 0.36, 0.17])   # where the head meets the body, model space
-HEAD_SCALE = 1.18
+HEAD_PIVOT = np.array([0.0, 0.4, 0.2])   # where the head meets the body, model space
+HEAD_SCALE = 1.15
 JAW_PIVOT = np.array([0.0, -0.045, 0.16])  # in (unscaled) head space
-EYE_RADIUS = 0.04
-EYES = [np.array([s * 0.1, 0.072, 0.17]) for s in (-1.0, 1.0)]   # (unscaled) head space
-EARS = [np.array([s * 0.112, 0.135, -0.005]) for s in (-1.0, 1.0)]  # ear bases, (unscaled) head space
+EYE_RADIUS = 0.05
+EYES = [np.array([s * 0.108, 0.075, 0.18]) for s in (-1.0, 1.0)]   # (unscaled) head space
+EARS = [np.array([s * 0.125, 0.165, 0.0]) for s in (-1.0, 1.0)]  # ear bases, (unscaled) head space
 TONGUE_PIVOT = np.array([0.0, -0.03, 0.06])  # in jaw space; the tongue slides out from here
 
 
@@ -100,34 +100,36 @@ def mirror_x(p):
 
 def torso_sdf(p):
     m = mirror_x(p)
-    # A low, heavy loaf, like a big guinea pig: the head runs straight into the body.
-    d = ellipsoid(p, np.array([0.0, 0.24, -0.08]), np.array([0.27, 0.23, 0.36]))         # barrel
-    d = smin(d, ellipsoid(p, np.array([0.0, 0.22, -0.28]), np.array([0.25, 0.21, 0.20])), 0.10)  # rump
-    d = smin(d, ellipsoid(p, np.array([0.0, 0.25, 0.12]), np.array([0.21, 0.21, 0.18])), 0.10)   # chest
-    d = smin(d, capsule(p, np.array([0.0, 0.30, 0.10]), HEAD_PIVOT + [0, 0.03, 0.04], 0.16, 0.14), 0.10)  # thick neck
-    # Short legs, mostly hidden in the fur, with dark padded feet.
-    d = smin(d, capsule(m, np.array([0.11, 0.15, 0.15]), np.array([0.115, 0.04, 0.2]), 0.055, 0.05), 0.05)
-    d = smin(d, ellipsoid(m, np.array([0.115, 0.028, 0.225]), np.array([0.055, 0.03, 0.065])), 0.03)
-    d = smin(d, ellipsoid(m, np.array([0.16, 0.18, -0.24]), np.array([0.11, 0.13, 0.16])), 0.07)
-    d = smin(d, ellipsoid(m, np.array([0.155, 0.028, -0.1]), np.array([0.055, 0.03, 0.085])), 0.05)
+    # A fuzzy potato: one big round loaf, wider than it is tall, the head sunk into it.
+    d = ellipsoid(p, np.array([0.0, 0.3, -0.06]), np.array([0.32, 0.3, 0.36]))         # potato
+    # Pear-shaped from behind: a big, low, wide bottom under narrower shoulders.
+    d = smin(d, ellipsoid(p, np.array([0.0, 0.27, -0.25]), np.array([0.37, 0.29, 0.27])), 0.14)  # round rump
+    d = smin(d, ellipsoid(p, np.array([0.0, 0.19, -0.12]), np.array([0.39, 0.18, 0.32])), 0.12)  # saggy belly
+    d = smin(d, ellipsoid(p, np.array([0.0, 0.27, 0.14]), np.array([0.25, 0.23, 0.2])), 0.12)    # chubby chest
+    d = smin(d, ellipsoid(p, HEAD_PIVOT + [0, 0.0, 0.0], np.array([0.2, 0.17, 0.14])), 0.12)     # no neck at all
+    # Stubby legs poking out under the loaf, with dark padded feet.
+    d = smin(d, capsule(m, np.array([0.12, 0.12, 0.17]), np.array([0.125, 0.035, 0.22]), 0.05, 0.048), 0.05)
+    d = smin(d, ellipsoid(m, np.array([0.125, 0.026, 0.245]), np.array([0.055, 0.028, 0.06])), 0.03)
+    d = smin(d, ellipsoid(m, np.array([0.17, 0.026, -0.12]), np.array([0.06, 0.028, 0.08])), 0.06)
     return np.maximum(d, -p[..., 1] + 0.0)  # flat soles
 
 
+def loaf_sdf(p):
+    """The torso without its legs: what the low-poly shell is wrapped onto (feet are added as blocks)."""
+    d = ellipsoid(p, np.array([0.0, 0.3, -0.06]), np.array([0.32, 0.3, 0.36]))
+    d = smin(d, ellipsoid(p, np.array([0.0, 0.27, -0.25]), np.array([0.37, 0.29, 0.27])), 0.14)
+    d = smin(d, ellipsoid(p, np.array([0.0, 0.19, -0.12]), np.array([0.39, 0.18, 0.32])), 0.12)
+    d = smin(d, ellipsoid(p, np.array([0.0, 0.27, 0.14]), np.array([0.25, 0.23, 0.2])), 0.12)
+    d = smin(d, ellipsoid(p, HEAD_PIVOT, np.array([0.2, 0.17, 0.14])), 0.12)
+    return np.maximum(d, 0.06 - p[..., 1])
+
+
 def head_sdf(q):
-    """Head space: origin at the neck pivot."""
+    """Head space: origin at the neck pivot. Only big forms: skull, cheeks, snout."""
     m = mirror_x(q)
-    d = ellipsoid(q, np.array([0.0, 0.07, 0.07]), np.array([0.15, 0.13, 0.16]))          # skull
-    d = smin(d, ellipsoid(m, np.array([0.075, 0.0, 0.12]), np.array([0.095, 0.085, 0.1])), 0.06)  # jowls
-    d = smin(d, ellipsoid(q, np.array([0.0, 0.0, 0.22]), np.array([0.085, 0.075, 0.1])), 0.06)     # blunt snout
-    d = smin(d, ellipsoid(m, np.array([0.035, -0.02, 0.27]), np.array([0.05, 0.045, 0.05])), 0.035)  # whisker pads
-    d = smin(d, ellipsoid(q, np.array([0.0, 0.025, 0.315]), np.array([0.05, 0.04, 0.03])), 0.02)    # big nose
-    # Heavy brows over the eyes: the sleepy, unimpressed hyrax look.
-    d = smin(d, ellipsoid(m, np.array([0.085, 0.112, 0.148]), np.array([0.06, 0.03, 0.055])), 0.03)
-    for eye in EYES:
-        d = smax(d, -(np.linalg.norm(q - eye, axis=-1) - EYE_RADIUS * 0.9), 0.012)
-    # Split upper lip.
-    d = smax(d, -capsule(q, np.array([0.0, -0.06, 0.33]), np.array([0.0, 0.0, 0.35]), 0.008), 0.008)
-    return d
+    d = ellipsoid(q, np.array([0.0, 0.07, 0.07]), np.array([0.16, 0.135, 0.16]))         # round skull
+    d = smin(d, ellipsoid(m, np.array([0.085, -0.005, 0.12]), np.array([0.11, 0.095, 0.11])), 0.07)  # chubby cheeks
+    return smin(d, ellipsoid(q, np.array([0.0, 0.0, 0.22]), np.array([0.09, 0.078, 0.1])), 0.06)   # blunt snout
 
 
 def ear_sdf(e):
@@ -141,17 +143,6 @@ def tongue_sdf(t):
     """Tongue space: origin at the back of the tongue; it points out along +z."""
     d = ellipsoid(t, np.array([0.0, 0.0, 0.07]), np.array([0.034, 0.012, 0.075]))
     return smax(d, -capsule(t, np.array([0.0, 0.012, 0.03]), np.array([0.0, 0.012, 0.15]), 0.004), 0.006)
-
-
-def burrow_sdf(p):
-    """A ring of dug-up earth around the hole, with a few clods."""
-    r = np.sqrt(p[..., 0] ** 2 + p[..., 2] ** 2)
-    q = np.stack([(r - 0.43) / 1.0, p[..., 1] / 0.6], axis=-1)
-    d = np.linalg.norm(q, axis=-1) * 0.6 - 0.065
-    for a, rad, size in ((0.4, 0.62, 0.05), (2.1, 0.58, 0.04), (3.6, 0.64, 0.045), (5.0, 0.6, 0.035)):
-        c = np.array([np.cos(a) * rad, 0.0, np.sin(a) * rad])
-        d = smin(d, ellipsoid(p, c, np.array([size, size * 0.8, size])), 0.03)
-    return np.maximum(d, -p[..., 1])
 
 
 def jaw_sdf(j):
@@ -182,11 +173,12 @@ FUR = srgb(0.56, 0.48, 0.39)        # grizzled grey-brown
 FUR_DARK = srgb(0.36, 0.30, 0.24)   # darker along the back
 FUR_TIP = srgb(0.74, 0.66, 0.54)    # pale hair tips (the grizzle)
 CHEST = srgb(0.80, 0.64, 0.45)      # buff throat and chest
-EYERING = srgb(0.86, 0.80, 0.68)    # pale ring and brow spot round each eye
+EYERING = srgb(0.76, 0.70, 0.60)    # pale ring and brow spot round each eye
 SNOUT = srgb(0.42, 0.36, 0.30)
-GLAND = srgb(0.16, 0.12, 0.09)
+GLAND = srgb(0.26, 0.2, 0.15)
+TUFT = srgb(0.62, 0.47, 0.28)       # the contrasting hair patch round the gland
 NOSE = srgb(0.07, 0.06, 0.06)
-PAD = srgb(0.14, 0.12, 0.11)
+PAD = srgb(0.24, 0.21, 0.25)        # rubbery purplish-grey paw pads
 EAR_INNER = srgb(0.30, 0.25, 0.21)
 EAR_RIM = srgb(0.80, 0.73, 0.62)
 LIP = srgb(0.42, 0.24, 0.24)
@@ -217,41 +209,24 @@ def smoothstep(e0, e1, x):
 
 
 def fur_colour(p, n, is_head):
-    """p, n in model space (head: unscaled head space + pivot)."""
+    """Flat colour blocks per facet (p, n are face centroids and normals, model space)."""
     count = len(p)
-    # Agouti grizzle: every hair dark at the base with a pale tip, so fine light/dark speckle.
-    speckle = hash3(np.round(p * 150.0), 3.0)
-    c = mix(np.tile(FUR, (count, 1)), FUR_TIP, np.clip(speckle - 0.55, 0.0, 1.0) * 1.6)
-    c = mix(c, FUR_DARK, np.clip(0.3 - speckle, 0.0, 1.0) * 1.4)
-    c *= (1.0 + 0.08 * smooth_noise(p, 8.0, 1.0))[:, None]
     up = n[:, 1]
-    c = mix(c, FUR_DARK * (0.9 + 0.2 * speckle[:, None]), smoothstep(0.5, 0.95, up) * 0.5)
-    under = smoothstep(0.05, -0.5, up) * smoothstep(0.34, 0.18, p[:, 1])
+    c = np.tile(FUR, (count, 1))
     if not is_head:
-        throat = smoothstep(0.02, 0.22, p[:, 2]) * smoothstep(0.05, 0.6, n[:, 2]) * smoothstep(0.46, 0.25, p[:, 1])
-        under = np.maximum(under, throat * 0.9)
-    c = mix(c, CHEST * (0.92 + 0.12 * speckle[:, None]), under)
+        c = np.where((up > 0.6)[:, None], FUR_DARK, c)                # darker saddle along the back
+    under = (up < -0.2) | ((p[:, 1] < 0.24) & (up < 0.25))
     if not is_head:
-        g = np.linalg.norm((p - np.array([0.0, 0.47, -0.14])) / np.array([1.0, 1.0, 1.5]), axis=-1)
-        c = mix(c, GLAND, smoothstep(0.04, 0.022, g) * 0.8)   # dark dorsal gland
-        c = mix(c, PAD, smoothstep(0.035, 0.01, p[:, 1]))     # dark rubbery feet
-    else:
+        under |= (p[:, 2] > 0.12) & (n[:, 2] > 0.35) & (p[:, 1] < 0.4)  # buff chest
+    c = np.where(under[:, None], CHEST, c)
+    if is_head:
         q = p - HEAD_PIVOT
         m = q.copy()
         m[:, 0] = np.abs(m[:, 0])
-        # Buff chin and throat.
-        c = mix(c, CHEST, smoothstep(-0.02, -0.07, q[:, 1]) * smoothstep(0.1, 0.2, q[:, 2]) * 0.8)
-        # Darker bridge of the snout.
-        c = mix(c, SNOUT, smoothstep(0.2, 0.28, q[:, 2]) * smoothstep(0.0, 0.5, up) * 0.7)
-        # Pale ring round each eye, strongest as a spot above it.
-        eye = np.linalg.norm(m - [0.1, 0.072, 0.17], axis=-1)
-        c = mix(c, EYERING, smoothstep(0.062, 0.046, eye) * 0.75)
-        brow = np.linalg.norm((m - [0.09, 0.118, 0.158]) / [1.0, 0.7, 1.0], axis=-1)
-        c = mix(c, EYERING, smoothstep(0.035, 0.018, brow))
-        # Big black nose with nostrils.
-        nose = np.linalg.norm((q - [0.0, 0.025, 0.322]) / [1.0, 0.8, 0.6], axis=-1)
-        c = mix(c, NOSE, smoothstep(0.055, 0.042, nose))
-        c = mix(c, LIP, smoothstep(-0.03, -0.055, q[:, 1]) * smoothstep(0.27, 0.32, q[:, 2]) * 0.6)
+        c = np.where(((q[:, 1] < -0.04) & (q[:, 2] > 0.08))[:, None], CHEST, c)        # buff chin
+        c = np.where(((q[:, 2] > 0.22) & (up > 0.2))[:, None], SNOUT, c)                # darker snout bridge
+    # A little per-facet variation, like the rocks.
+    c = c * (0.98 + 0.04 * hash3(np.round(p * 400.0), 9.0))[:, None]
     return c
 
 
@@ -267,6 +242,142 @@ def baked_occlusion(p, n):
 
 
 # ---------------------------------------------------------------- meshing
+
+def icosphere(subdivisions):
+    t = (1.0 + 5.0 ** 0.5) / 2.0
+    verts = [np.array(v, float) for v in ((-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t),
+                                          (0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1))]
+    faces = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2),
+             (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5),
+             (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    verts = [v / np.linalg.norm(v) for v in verts]
+    for _ in range(subdivisions):
+        cache, out = {}, []
+
+        def mid(a, b):
+            key = (min(a, b), max(a, b))
+            if key not in cache:
+                v = verts[a] + verts[b]
+                verts.append(v / np.linalg.norm(v))
+                cache[key] = len(verts) - 1
+            return cache[key]
+        for a, b, c in faces:
+            ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
+            out += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+        faces = out
+    return np.array(verts), np.array(faces, dtype=np.int64)
+
+
+def wrap(sdf, center, subdivisions, reach=1.0):
+    """Shrink-wrap an icosphere onto an SDF from a point inside it: even, chunky low-poly facets."""
+    dirs, faces = icosphere(subdivisions)
+    center = np.asarray(center, float)
+    lo, hi = np.zeros(len(dirs)), np.full(len(dirs), reach)
+    for _ in range(40):
+        t = (lo + hi) * 0.5
+        inside = sdf(center + dirs * t[:, None]) < 0.0
+        lo, hi = np.where(inside, t, lo), np.where(inside, hi, t)
+    return center + dirs * lo[:, None], faces
+
+
+def wrap_uv(sdf, center, segments, rings, reach=1.0):
+    """Shrink-wrap a lat-long sphere whose poles point nose and tail (+z / -z), like a 3D artist's
+    starting cylinder: edge loops ring the body, and one meridian runs along the spine, so colour
+    borders (dark back, pale belly) follow clean edge lines instead of zig-zagging."""
+    dirs = [[0.0, 0.0, 1.0]]
+    for i in range(1, rings):
+        th = np.pi * i / rings
+        for j in range(segments):
+            ph = np.pi / 2 + 2 * np.pi * j / segments
+            dirs.append([np.sin(th) * np.cos(ph), np.sin(th) * np.sin(ph), np.cos(th)])
+    dirs.append([0.0, 0.0, -1.0])
+    dirs = np.array(dirs)
+    last = len(dirs) - 1
+    faces = []
+    for j in range(segments):
+        faces.append((0, 1 + j, 1 + (j + 1) % segments))
+    for i in range(rings - 2):
+        for j in range(segments):
+            a, b = 1 + i * segments + j, 1 + i * segments + (j + 1) % segments
+            faces += [(a, a + segments, b), (b, a + segments, b + segments)]
+    base = 1 + (rings - 2) * segments
+    for j in range(segments):
+        faces.append((last, base + (j + 1) % segments, base + j))
+    center = np.asarray(center, float)
+    lo, hi = np.zeros(len(dirs)), np.full(len(dirs), reach)
+    for _ in range(40):
+        t = (lo + hi) * 0.5
+        inside = sdf(center + dirs * t[:, None]) < 0.0
+        lo, hi = np.where(inside, t, lo), np.where(inside, hi, t)
+    return center + dirs * lo[:, None], np.array(faces)
+
+
+def surface_frame(sdf, point):
+    """Snap a point onto an SDF surface; return it with a frame (side, up, normal)."""
+    p = np.asarray(point, float)[None]
+    for _ in range(4):
+        n = sdf_normals(sdf, p)
+        p = p - sdf(p)[:, None] * n
+    n = sdf_normals(sdf, p)[0]
+    side = np.cross([0.0, 1.0, 0.0], n)
+    side /= np.linalg.norm(side)
+    up = np.cross(n, side)
+    return p[0], side, up, n
+
+
+def oriented_blob(center, frame, radii, subdivisions=1):
+    """A faceted ellipsoid lying on a surface: radii along (side, up, normal)."""
+    d, f = icosphere(subdivisions)
+    side, up, normal = frame
+    v = center + (d[:, :1] * radii[0]) * side + (d[:, 1:2] * radii[1]) * up + (d[:, 2:] * radii[2]) * normal
+    return v, f
+
+
+def flat(verts, faces, inside=None):
+    """Unshare vertices so every facet shades flat; returns verts, normals, faces, centroids, face normals.
+    inside(centroids) gives a point inside the shape behind each facet (default: the mesh centre)."""
+    a, b, c = verts[faces[:, 0]], verts[faces[:, 1]], verts[faces[:, 2]]
+    fn = np.cross(b - a, c - a)
+    centroid = (a + b + c) / 3.0
+    ref = inside(centroid) if inside else verts.mean(axis=0)
+    flip = np.sum(fn * (centroid - ref), axis=1) < 0   # wind outward
+    fn[flip] *= -1.0
+    fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+    tri = np.where(flip[:, None], faces[:, ::-1], faces)
+    v = verts[tri.reshape(-1)]
+    n = np.repeat(fn, 3, axis=0)
+    f = np.arange(len(v), dtype=np.uint32).reshape(-1, 3)
+    return v, n, f, centroid, fn
+
+
+def flat_colours(face_colours):
+    return np.repeat(face_colours, 3, axis=0)
+
+
+def blob(center, radii, subdivisions=1):
+    """A small faceted ellipsoid (feet, nose, clods)."""
+    d, f = icosphere(subdivisions)
+    return d * np.asarray(radii) + np.asarray(center), f
+
+
+def merge_raw(*parts):
+    verts, faces, offset = [], [], 0
+    for v, f in parts:
+        verts.append(v)
+        faces.append(f + offset)
+        offset += len(v)
+    return np.vstack(verts), np.vstack(faces)
+
+
+def lowpoly_part(parts, colour_fn):
+    """Flat-shade each raw (verts, faces) part separately, colour each facet, and merge."""
+    vs, ns, fs, cs, offset = [], [], [], [], 0
+    for part in parts:
+        fv, fn_, ff, cen, nrm = flat(*part)
+        vs.append(fv); ns.append(fn_); fs.append(ff + offset); cs.append(flat_colours(colour_fn(cen, nrm)))
+        offset += len(fv)
+    return np.vstack(vs), np.vstack(ns), np.vstack(fs).astype(np.uint32), np.vstack(cs)
+
 
 def mesh_sdf(sdf, lo, hi, step):
     lo, hi = np.asarray(lo, float), np.asarray(hi, float)
@@ -311,7 +422,7 @@ def sphere_mesh(radius, rings=14, segments=20, scale=(1, 1, 1)):
     return np.array(verts), np.array(normals), np.array(faces, dtype=np.uint32)
 
 
-def tube_mesh(path, radii, segments=12):
+def tube_mesh(path, radii, segments=5):
     """A tapered tube along a polyline, capped at the base, pointed at the end."""
     path = np.asarray(path, float)
     verts, normals, faces = [], [], []
@@ -353,16 +464,17 @@ def merge(*meshes):
 def tusk(side):
     # Upper incisors: two pointed fangs set apart, hanging below the lip.
     s = np.linspace(0.0, 1.0, 9)
-    root = np.array([side * 0.03, -0.035, 0.29])
-    path = [root + np.array([-side * 0.006 * t, -0.072 * t, 0.01 * t - 0.014 * t * t]) for t in s]
+    root = np.array([side * 0.03, -0.03, 0.283])
+    path = [root + np.array([-side * 0.004 * t, -0.05 * t, 0.012 * t - 0.012 * t * t]) for t in s]
     radii = [0.016 * (1.0 - t) ** 0.9 + 0.0012 for t in s]
     return tube_mesh(path, radii)
 
 
 def whisker(side, lift, spread):
     s = np.linspace(0.0, 1.0, 5)
-    root = np.array([side * 0.06, -0.015 + lift, 0.29])
-    path = [root + np.array([side * 0.2 * t, (lift * 1.2 - 0.03) * t, (0.02 - spread) * t]) for t in s]
+    # Whiskers grow from the sides of the muzzle, behind the nose, and sweep out and back.
+    root = np.array([side * 0.075, -0.01 + lift, 0.245])
+    path = [root + np.array([side * 0.22 * t, (lift * 1.6 - 0.035) * t + 0.03 * t * t, (-0.08 - spread) * t]) for t in s]
     return tube_mesh(path, [0.0024 * (1.0 - t) + 0.0006 for t in s], segments=5)
 
 
@@ -444,60 +556,130 @@ def to_linear(c):
 
 
 def ear_mesh(side):
-    """One ear in its own space (origin at the base), tilted out and back; furry with a pale rim."""
-    v, n, f = mesh_sdf(ear_sdf, [-0.06, -0.015, -0.035], [0.06, 0.09, 0.035], 0.004)
-    inner = smoothstep(0.0, 0.5, n[:, 2]) * smoothstep(0.004, 0.012, v[:, 2]) * smoothstep(0.012, 0.025, v[:, 1])
-    rim = smoothstep(0.035, 0.044, np.linalg.norm((v - [0.0, 0.035, 0.0]) / [1.0, 0.9, 1.0], axis=-1))
-    col = mix(np.tile(FUR, (len(v), 1)), EAR_INNER, inner)
-    col = mix(col, EAR_RIM, rim * 0.8)
-    tilt = rotation(side * 0.45, -0.25, side * 0.55)
+    """One ear in its own space (origin at the base): a small rounded faceted disc, darker inside."""
+    d, f = icosphere(1)
+    v = d * [0.055, 0.05, 0.022] + [0.0, 0.035, 0.0]
+
+    def colour(cen, nrm):
+        inner = (nrm[:, 2] > 0.4) & (cen[:, 1] > 0.015)
+        rim = np.linalg.norm((cen[:, :2] - [0.0, 0.035]) / [0.055, 0.05], axis=1) > 0.78
+        c = np.where(inner[:, None], EAR_INNER, FUR)
+        return np.where((rim & (cen[:, 2] > -0.005))[:, None], EAR_RIM, c)              # pale rim
+    v, n, f, col = lowpoly_part([(v, f)], colour)
+    tilt = rotation(side * 0.35, -0.2, side * 0.45)
     return v @ tilt.T, n @ tilt.T, f, col
 
 
+ROCK = srgb(0.66, 0.6, 0.52)   # sun-baked granite
+
+
 def burrow_mesh():
-    v, n, f = mesh_sdf(burrow_sdf, [-0.75, -0.01, -0.75], [0.75, 0.16, 0.75], 0.016)
-    col = DIRT * (0.9 + 0.1 * hash3(np.round(v * 60.0), 5.0))[:, None]
-    col = mix(col, DIRT * 0.7, smoothstep(0.45, 0.3, np.sqrt(v[:, 0] ** 2 + v[:, 2] ** 2)))
-    hv, hn, hf = sphere_mesh(1.0, 4, 20, scale=(0.4, 0.004, 0.4))
-    hv = hv + np.array([0.0, 0.008, 0.0])
-    hc = mix(np.tile(HOLE, (len(hv), 1)), DIRT * 0.5, smoothstep(0.28, 0.4, np.sqrt(hv[:, 0] ** 2 + hv[:, 2] ** 2)))
-    verts, normals, faces = merge((v, n, f), (hv, hn, hf))
-    return verts, normals, faces, np.vstack([col, hc])
+    """The refuge: a pile of low-poly boulders with a dark crevice opening toward the front.
+    Rock hyraxes don't dig; they live in cracks between rocks and scurry back in when danger
+    comes, so the hyrax backs into this crack (the views slide it back, never down)."""
+    rng = np.random.default_rng(394)
+    rocks = []
+    for center, radii in (([-0.62, 0.0, -1.05], [0.46, 0.72, 0.68]), ([0.62, 0.0, -1.0], [0.44, 0.62, 0.66]),
+                          ([0.0, 0.66, -1.1], [0.78, 0.24, 0.7]), ([0.0, 0.0, -1.75], [0.7, 0.55, 0.3]),
+                          ([0.78, 0.0, -0.35], [0.16, 0.12, 0.15]), ([-0.86, 0.0, -0.3], [0.12, 0.09, 0.12])):
+        d, f = icosphere(1)
+        d = d * (1.0 + rng.uniform(-0.1, 0.1, (len(d), 1)))           # lumpy, like the stage rocks
+        v = d * radii + center
+        v[:, 1] = np.maximum(v[:, 1], -0.02)
+        rocks.append((v, f, lambda c, cc=np.array(center): np.tile(cc + [0.0, 0.05, 0.0], (len(c), 1))))
+
+    def rock(cen, nrm):
+        c = np.where((nrm[:, 1] > 0.5)[:, None], ROCK, ROCK * 0.82)
+        return c * (0.94 + 0.12 * hash3(np.round(cen * 300.0), 5.0))[:, None]
+    v, n, f, col = lowpoly_part(rocks, rock)
+    # The dark inside of the crack, seen through the gap between the boulders.
+    shadow = blob([0.0, 0.34, -1.2], [0.4, 0.42, 0.5], 1)
+    sv, sn, sf, sc = lowpoly_part([shadow], lambda c, nn: np.tile(HOLE, (len(c), 1)))
+    # Rocks and the dark crack are separate meshes: the games give the rocks the stage's own rock material.
+    return (v, n, f, col), (sv, sn, sf, sc)
 
 
 def build():
     k = HEAD_SCALE
-    # Body.
-    tv, tn, tf = mesh_sdf(torso_sdf, [-0.34, -0.01, -0.54], [0.34, 0.56, 0.42], 0.012)
-    t_col = fur_colour(tv, tn, False) * baked_occlusion(tv, tn)[:, None]
+    # Body: a chunky faceted loaf, stubby block feet.
+    # Short furry legs ending in chubby rubbery paws: four sausage toes in front, three behind.
+    feet = []
+    for sx in (-1.0, 1.0):
+        feet.append(blob([sx * 0.14, 0.1, 0.19], [0.055, 0.085, 0.055]))                 # front leg
+        feet.append(blob([sx * 0.14, 0.022, 0.215], [0.052, 0.022, 0.05]))               # front paw
+        for t in range(4):
+            a = (t - 1.5) * 0.42
+            feet.append(blob([sx * 0.14 + np.sin(a) * 0.045, 0.02, 0.215 + np.cos(a) * 0.045], [0.019, 0.019, 0.022], 0))
+        feet.append(blob([sx * 0.18, 0.09, -0.17], [0.07, 0.09, 0.09]))                  # haunch
+        feet.append(blob([sx * 0.18, 0.022, -0.1], [0.055, 0.022, 0.085]))               # long hind foot
+        for t in range(3):
+            a = (t - 1.0) * 0.45
+            feet.append(blob([sx * 0.18 + np.sin(a) * 0.05, 0.02, -0.1 + 0.075 + np.cos(a) * 0.012], [0.02, 0.019, 0.024], 0))
+    shell = wrap_uv(loaf_sdf, [0.0, 0.3, -0.06], 14, 10)
+    # The dorsal gland: a dark spot inside a raised tuft of longer tawny hair on the back.
+    back = surface_frame(loaf_sdf, [0.0, 0.6, -0.12])
+    tuft = oriented_blob(back[0], ([1.0, 0, 0], [0, 0, -1.0], back[3]), [0.045, 0.085, 0.02])
+    gland = oriented_blob(back[0] + back[3] * 0.008, ([1.0, 0, 0], [0, 0, -1.0], back[3]), [0.02, 0.04, 0.016], 0)
 
-    # Head, in head space (fine grid so the little face markings stay crisp).
-    hv, hn, hf = mesh_sdf(head_sdf, [-0.2, -0.12, -0.12], [0.2, 0.24, 0.37], 0.0065)
-    h_col = fur_colour(hv + HEAD_PIVOT, hn, True) * baked_occlusion(hv * k + HEAD_PIVOT, hn)[:, None]
+    def body_colour(cen, nrm):
+        c = fur_colour(cen, nrm, False)
+        c = np.where((cen[:, 1] < 0.045)[:, None], PAD, c)
+        return c * baked_occlusion(cen, nrm)[:, None] ** 0.3
+    tv, tn, tf, t_col = lowpoly_part([shell] + feet, body_colour)
+    for part, colour in ((tuft, TUFT), (gland, GLAND)):
+        pv, pn, pf, pc = lowpoly_part([part], lambda c, n, col=colour: np.tile(col, (len(c), 1)))
+        tv, tn, tf = merge((tv, tn, tf), (pv, pn, pf))
+        t_col = np.vstack([t_col, pc])
 
-    # Jaw, in jaw space.
-    jv, jn, jf = mesh_sdf(jaw_sdf, [-0.12, -0.09, -0.06], [0.12, 0.04, 0.22], 0.0065)
-    j_model = jv + HEAD_PIVOT + JAW_PIVOT
-    j_col = fur_colour(j_model, jn, True)
-    j_col = mix(j_col, CHEST, smoothstep(0.0, -0.8, jn[:, 1]) * 0.8)
-    j_col = mix(j_col, LIP, smoothstep(0.3, 0.9, jn[:, 1]))  # inside of the mouth
-    j_col *= baked_occlusion((jv + JAW_PIVOT) * k + HEAD_PIVOT, jn)[:, None]
+    # Head, in head space, with a chunky black nose block.
+    skull = wrap_uv(head_sdf, [0.0, 0.05, 0.08], 12, 8)
+    # A modest dark, moist nose pad on the end of the snout, split down the middle.
+    # Like the real thing: a wide black pad (wider than tall) and a dark split (philtrum)
+    # running from it straight down to the lip, where the two fangs peek out.
+    nose = blob([0.0, 0.035, 0.302], [0.05, 0.03, 0.022])
+    philtrum = blob([0.0, -0.005, 0.292], [0.011, 0.034, 0.012])
 
-    # Dark, glossy eyes with one catch-light each.
-    eye = sphere_mesh(EYE_RADIUS, 14, 20)
-    gl = sphere_mesh(0.009, 6, 8)
-    up = np.array([0.4, 0.45, 0.8]); up /= np.linalg.norm(up)
-    glint = (gl[0] + up * EYE_RADIUS * 0.9, gl[1], gl[2])
+    def head_colour(cen, nrm):
+        c = fur_colour(cen + HEAD_PIVOT, nrm, True)
+        return c * baked_occlusion(cen * k + HEAD_PIVOT, nrm)[:, None] ** 0.3
+    hv, hn, hf, h_col = lowpoly_part([skull], head_colour)
+    nv, nn, nf, n_col = lowpoly_part([nose, philtrum], lambda c, n: np.tile(NOSE, (len(c), 1)))
+    hv, hn, hf = merge((hv, hn, hf), (nv, nn, nf))
+    h_col = np.vstack([h_col, n_col])
+    # Eyes sit on the surface like lenses, each with a pale crescent above it.
+    eye_frames = [surface_frame(head_sdf, e) for e in EYES]
+    for p0, side, up, n in eye_frames:
+        brow = oriented_blob(p0 + up * EYE_RADIUS * 1.05 - n * 0.006, (side, up, n),
+                             [EYE_RADIUS * 0.85, EYE_RADIUS * 0.28, EYE_RADIUS * 0.3])
+        bv, bn, bf, bc = lowpoly_part([brow], lambda c, nn_: np.tile(EYERING, (len(c), 1)))
+        hv, hn, hf = merge((hv, hn, hf), (bv, bn, bf))
+        h_col = np.vstack([h_col, bc])
+
+    # Jaw, in jaw space; its top facets are the inside of the mouth.
+    jaw_raw = wrap(jaw_sdf, [0.0, -0.02, 0.05], 1, 0.3)
+
+    def jaw_colour(cen, nrm):
+        c = np.where((nrm[:, 1] > 0.3)[:, None], LIP, CHEST)
+        return np.where((nrm[:, 1] > -0.3)[:, None] & (nrm[:, 1] <= 0.3)[:, None], FUR, c)
+    jv, jn, jf, j_col = lowpoly_part([jaw_raw], jaw_colour)
+
+    # Dark glossy lens eyes with one catch-light each (each eye in its own space, origin on the surface).
+    eye_parts = []
+    for p0, side, up, n in eye_frames:
+        lens = oriented_blob(np.zeros(3), (side, up, n), [EYE_RADIUS, EYE_RADIUS, EYE_RADIUS * 0.55])
+        ev_, en_, ef_ = lowpoly_part([lens], lambda c, nn_: np.zeros((len(c), 3)))[:3]
+        spark = oriented_blob(n * EYE_RADIUS * 0.45 + up * EYE_RADIUS * 0.4 + side * EYE_RADIUS * 0.15 * np.sign(p0[0]),
+                              (side, up, n), [EYE_RADIUS * 0.28] * 3, 0)
+        gv_, gn_, gf_ = lowpoly_part([spark], lambda c, nn_: np.ones((len(c), 3)))[:3]
+        eye_parts.append((p0, (ev_ * k, en_, ef_), (gv_ * k, gn_, gf_)))
     tusks = merge(tusk(-1.0), tusk(1.0))
     whiskers = merge(*[whisker(side, lift, spread) for side in (-1.0, 1.0)
-                       for lift, spread in ((0.018, 0.0), (0.0, 0.03), (-0.018, 0.06), (0.03, -0.02))])
-    tv2, tn2, tf2 = mesh_sdf(tongue_sdf, [-0.045, -0.02, -0.01], [0.045, 0.02, 0.16], 0.004)
-    t2_col = mix(np.tile(TONGUE, (len(tv2), 1)), TONGUE * 0.75, smoothstep(0.03, -0.01, tv2[:, 2]))
+                       for lift, spread in ((0.012, 0.0), (0.04, -0.03))])
+    tongue_raw = wrap(tongue_sdf, [0.0, 0.0, 0.07], 1, 0.2)
+    tv2, tn2, tf2, t2_col = lowpoly_part([tongue_raw], lambda c, n: np.tile(TONGUE, (len(c), 1)))
 
     # Scale everything on the head up about the neck.
     hv, jv = hv * k, jv * k
-    eye = (eye[0] * k, eye[1], eye[2])
-    glint = (glint[0] * k, glint[1], glint[2])
     tusks = (tusks[0] * k, tusks[1], tusks[2])
     whiskers = (whiskers[0] * k, whiskers[1], whiskers[2])
     tv2 = tv2 * k
@@ -510,12 +692,10 @@ def build():
     whisker_mat = g.material("HyraxWhisker", (0.05, 0.04, 0.035), 0.6)
 
     torso = g.node("Torso", g.mesh("Torso", tv, tn, tf, fur, to_linear(t_col)))
-    eye_mesh = g.mesh("Eye", *eye, eye_mat)
-    glint_mesh = g.mesh("EyeGlint", *glint, glint_mat)
     eyes = []
-    for name, pos in zip(("EyeR", "EyeL"), EYES):
-        gl = g.node(name + "Glint", glint_mesh)
-        eyes.append(g.node(name, eye_mesh, pos * k, [gl]))
+    for name, (p0, eye, glint) in zip(("EyeR", "EyeL"), eye_parts):
+        gl = g.node(name + "Glint", g.mesh(name + "Glint", *glint, glint_mat))
+        eyes.append(g.node(name, g.mesh(name, *eye, eye_mat), p0 * k, [gl]))
     ears = []
     for name, pos, side in zip(("EarR", "EarL"), EARS, (-1.0, 1.0)):
         ev, en, ef, ec = ear_mesh(side)
@@ -527,15 +707,17 @@ def build():
     jaw = g.node("Jaw", g.mesh("Jaw", jv, jn, jf, fur, to_linear(j_col)), JAW_PIVOT * k, [tongue])
     head = g.node("Head", g.mesh("Head", hv, hn, hf, fur, to_linear(h_col)), HEAD_PIVOT,
                   eyes + ears + [tusk_node, whisker_node, jaw])
-    bv, bn, bf, bc = burrow_mesh()
-    burrow = g.node("Burrow", g.mesh("Burrow", bv, bn, bf, g.material("HyraxBurrow", (1.0, 1.0, 1.0), 1.0), to_linear(bc)))
+    (rv, rn, rf, rc), (bv, bn, bf, bc) = burrow_mesh()
+    refuge = g.node("Refuge", g.mesh("Refuge", rv, rn, rf, g.material("HyraxRefuge", (1.0, 1.0, 1.0), 1.0), to_linear(rc)))
+    burrow = g.node("Burrow", g.mesh("Burrow", bv, bn, bf, g.material("HyraxBurrow", (1.0, 1.0, 1.0), 1.0), to_linear(bc)),
+                    children=[refuge])
     root = g.node("Hyrax", children=[torso, head, burrow])
     g.doc["scenes"][0]["nodes"] = [root]
 
     for path in OUTPUTS:
         g.save(path)
         print(f"wrote {os.path.relpath(path, ROOT)}  ({os.path.getsize(path) // 1024} KB)")
-    print(f"triangles: torso {len(tf)}, head {len(hf)}, jaw {len(jf)}, burrow {len(bf)}")
+    print(f"triangles: torso {len(tf)}, head {len(hf)}, jaw {len(jf)}, refuge {len(rf) + len(bf)}")
 
 
 if __name__ == "__main__":

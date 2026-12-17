@@ -13,6 +13,21 @@ namespace HyraxDefender
         /// <summary>A run handed over by the Godot build, to continue when Level loads.</summary>
         public static RunRecord PendingResume;
 
+        /// <summary>How the last run ended, for the Game Over scene.</summary>
+        public static RunResults LastResults;
+
+        public const string MainMenuScene = "MainMenu";
+        public const string InstructionsScene = "Instructions";
+        public const string OptionsScene = "Options";
+        public const string GameOverScene = "GameOver";
+
+        /// <summary>Each difficulty has its own level scene: Level_Easy, Level_Medium, Level_Hard.</summary>
+        public static string LevelScene(StageDef stage) => "Level_" + stage.Difficulty;
+
+        /// <summary>The level Play starts: the one picked in Options, if it's unlocked.</summary>
+        public static StageDef PlayStage =>
+            SelectedStage != null && Progression.IsUnlocked(SelectedStage) ? SelectedStage : Stages.Canyon;
+
         static HighScores _board;
 
         /// <summary>Shared with the Godot build, so both show the same best scores.</summary>
@@ -24,6 +39,7 @@ namespace HyraxDefender
         {
             SelectedStage = null;
             PendingResume = null;
+            LastResults = null;
             _board = null;
         }
     }

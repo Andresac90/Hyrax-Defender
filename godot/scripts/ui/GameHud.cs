@@ -20,7 +20,11 @@ namespace HyraxDefender
         Level _level;
         ScoreKeeper _score;
         Camera3D _camera;
-        float _crosshairKick, _hitMarker, _scorePulse, _comboPulse, _toastTime, _warningAge = -1f, _damage;
+        Crosshair _crosshair2;
+        Label _ammo2, _whistles;
+        readonly List<Label> _aiLabels = new List<Label>();
+        readonly float[] _kick = new float[2], _hitMarker = new float[2];
+        float _scorePulse, _comboPulse, _toastTime, _warningAge = -1f, _damage;
         int _shownScore;
         readonly List<(Label label, Vector3 world, float age, float life)> _popups = new List<(Label, Vector3, float, float)>();
 
@@ -65,6 +69,19 @@ namespace HyraxDefender
             _switchButton.Pressed += () => _level.SwitchEngine();
             _toast = UiKit.Label(this, 26, new Color(1f, 0.85f, 0.5f), HorizontalAlignment.Left);
             UiKit.Pin(_toast, new Vector2(0f, 1f), new Vector2(24f, -112f), new Vector2(800f, 40f));
+
+            // Player 2 (co-op): an orange crosshair and their own pellet count above player 1's.
+            _crosshair2 = (Crosshair)_crosshair.Duplicate();
+            _crosshair2.Ready = new Color(1f, 0.6f, 0.15f);
+            AddChild(_crosshair2);
+            _ammo2 = (Label)_ammoLabel.Duplicate();
+            _ammo2.Position += new Vector2(0f, -44f);
+            AddChild(_ammo2);
+            _whistles = (Label)_ammoLabel.Duplicate();
+            _whistles.Position += new Vector2(0f, -88f);
+            _whistles.Modulate = new Color(0.75f, 0.9f, 1f);
+            _whistles.Text = "";
+            AddChild(_whistles);
         }
 
         public void Bind(Level level)
@@ -79,7 +96,10 @@ namespace HyraxDefender
             _score.Damaged += OnDamaged;
             _score.RushStarted += OnRushStarted;
             _score.RunEnded += OnRunEnded;
+            _score.PlayerAmmoChanged += OnPlayerAmmoChanged;
             level.Run.Announced += ShowBanner;
+            _camera = GetViewport().GetCamera3D();
+            _crosshair2.Visible = _ammo2.Visible = level.Run.Players == 2;
         }
 
         public override void _EnterTree() => LinkNode.Message += ShowMessage;
@@ -99,6 +119,7 @@ namespace HyraxDefender
             _score.Damaged -= OnDamaged;
             _score.RushStarted -= OnRushStarted;
             _score.RunEnded -= OnRunEnded;
+            _score.PlayerAmmoChanged -= OnPlayerAmmoChanged;
             if (_level?.Run != null)
                 _level.Run.Announced -= ShowBanner;
         }
@@ -108,12 +129,15 @@ namespace HyraxDefender
             float dt = (float)delta;
             _crosshair.Position = GetViewport().GetMousePosition();
 
+            if (_level != null)
+                _crosshair2.Position = _level.Player2Screen;
+
             // Springy HUD: crosshair recoil, score count-up, combo pulse.
-            _crosshairKick = Mathf.MoveToward(_crosshairKick, 0f, dt * 6f);
-            _hitMarker = Mathf.MoveToward(_hitMarker, 0f, dt * 5f);
-            _crosshair.Scale = Vector2.One * (1f + _crosshairKick * 0.6f);
-            _crosshair.Rotation = _hitMarker * Mathf.Pi / 4f;
-            _crosshair.HitAmount = _hitMarker;
+            Animate(_crosshair, 0, dt);
+            Animate(_crosshair2, 1, dt);
+            if (_score != null)
+                _whistles.Text = HudText.Whistles(_score.Whistles) + (_score.Bottomless(_level.Run.Elapsed) ? "   BOTTOMLESS!" : "");
+            UpdateAiLabels();
 
             if (_score != null && _shownScore != _score.Score)
             {
@@ -168,18 +192,57 @@ namespace HyraxDefender
 
         public void SetTrackProgress(float ratio) => _trackProgress.Value = ratio;
 
-        public void ShotFired(bool hit)
+        void Animate(Crosshair reticle, int player, float dt)
         {
-            _crosshairKick = 1f;
-            if (hit)
-                _hitMarker = 1f;
+            _kick[player] = Mathf.MoveToward(_kick[player], 0f, dt * 6f);
+            _hitMarker[player] = Mathf.MoveToward(_hitMarker[player], 0f, dt * 5f);
+            reticle.Scale = Vector2.One * (1f + _kick[player] * 0.6f);
+            reticle.Rotation = _hitMarker[player] * Mathf.Pi / 4f;
+            reticle.HitAmount = _hitMarker[player];
         }
 
-        public void DryFire()
+        public void ShotFired(bool hit, int player = 0)
         {
-            _crosshairKick = 0.4f;
-            if (_score.Ammo == 0)
+            _kick[player] = 1f;
+            if (hit)
+                _hitMarker[player] = 1f;
+        }
+
+        public void DryFire(int player = 0)
+        {
+            _kick[player] = 0.4f;
+            if (_score.AmmoOf(player) == 0)
                 Toast(HudText.ReloadPrompt, 0.8f);
+        }
+
+        void OnPlayerAmmoChanged(int player, int ammo, int maxAmmo)
+        {
+            if (player != 1)
+                return;
+            _ammo2.Text = "P2 " + HudText.Ammo(ammo, maxAmmo);
+            _crosshair2.Empty = ammo == 0;
+        }
+
+        /// <summary>AI debug view: each NPC's current state machine / behaviour tree state above it.</summary>
+        void UpdateAiLabels()
+        {
+            int used = 0;
+            if (_level != null && GameSettings.AiDebug && _camera != null)
+                foreach (var actor in _level.Run.Actors)
+                {
+                    string text = actor is Core.Predator p ? $"BT: {p.Brain}" : actor is Core.Hyrax h && h.IsVulnerable ? $"FSM: {h.StateName}" : null;
+                    Vector3 world = (actor.Position + Vec3.Up * 1.8f).ToGodot();
+                    if (text == null || _camera.IsPositionBehind(world))
+                        continue;
+                    if (used == _aiLabels.Count)
+                        _aiLabels.Add(UiKit.Label(this, 20, new Color(0.6f, 1f, 1f), HorizontalAlignment.Center));
+                    _aiLabels[used].Text = text;
+                    _aiLabels[used].Size = new Vector2(240f, 30f);
+                    _aiLabels[used].Position = _camera.UnprojectPosition(world) - new Vector2(120f, 15f);
+                    _aiLabels[used++].Show();
+                }
+            for (int i = used; i < _aiLabels.Count; i++)
+                _aiLabels[i].Hide();
         }
 
         public void Toast(string message, float seconds = 2.5f)
@@ -279,7 +342,7 @@ namespace HyraxDefender
 
         void OnAmmoChanged(int ammo, int maxAmmo)
         {
-            _ammoLabel.Text = HudText.Ammo(ammo, maxAmmo);
+            _ammoLabel.Text = (_level != null && _level.Run.Players == 2 ? "P1 " : "") + HudText.Ammo(ammo, maxAmmo);
             _crosshair.Empty = ammo == 0;
             UpdateReloadPrompt();
         }
@@ -318,6 +381,7 @@ namespace HyraxDefender
             SetGameplayCursor(false);
             _warningLabel.Hide();
             _reloadLabel.Hide();
+            _crosshair2.Hide();
             _resultsTitle.Text = HudText.ResultsTitle(results);
             _resultsStats.Text = HudText.ResultsBody(results);
             _resultsPanel.Show();

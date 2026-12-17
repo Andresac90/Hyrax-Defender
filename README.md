@@ -91,7 +91,8 @@ effects in each engine's views.
 - **Lighting** comes from each stage's light fields in `core/Runtime/Stages.cs`, using each engine's strengths:
   - Godot: SSAO, SSIL, glow, ACES and fog.
   - Unity URP: soft 4-cascade shadows, SSAO, bloom, ACES, colour grading and vignette (`StageLook.cs`).
-- **The hyrax** is modelled on rock hyrax photos, pushed toward a cartoon. It has a grizzled grey-brown loaf of a body with a buff chest, a blunt snout with a big black nose, small round ears, heavy brows over small dark eyes ringed in cream, and two pointed fangs. It pops out of a dirt burrow.
+- **The hyrax** is a flat-shaded low-poly character in the same style as the rocks and bushes, built from rock hyrax photos. It has a round loaf body with a darker back and a buff chest, and a wedge-shaped head with a small dark nose. It has lens eyes with pale crescents above them, small rounded ears with pale rims, two fangs, whiskers on the sides of the muzzle, a tawny hair tuft over the back gland, and stubby legs with rubbery toed paws. `tools/make_hyrax_model.py` wraps lat-long spheres (poles at nose and tail, like an artist's base mesh) onto signed-distance shapes and colours each facet. Each hyrax is a pup, an adult or a big old chonk.
+- **The refuge:** rock hyraxes don't dig. They live in cracks between rocks and dart back in when a sentry calls the alarm, so each one pops out of a crevice between low-poly boulders and ducks back in when it's saved.
 - **Its personality animation** is in the core, so both engines move it the same way: squash and stretch, sleepy half-lidded eyes, head tilts, ear flicks, big yawns that bare the fangs, and tongue bleps.
 - **Scenery** (grass, flower patches, berry bushes, puffy clouds) is built as meshes by `core/Runtime/Decor.cs`, with its own random stream; each engine only uploads them.
 - **Art checks without a screen:** run either build with `--snap out.png <seconds>` and it saves a frame and quits.

@@ -71,7 +71,7 @@ namespace HyraxDefender
             if (original.shader != null && original.shader.name.Contains("Unlit"))
                 return null;
             bool fur = name.StartsWith("HyraxFur");
-            bool vertexColor = fur || name.StartsWith("HyraxBurrow");
+            bool vertexColor = fur || name.StartsWith("HyraxBurrow") || name.StartsWith("HyraxRefuge");
             float width = name.StartsWith("HyraxWhisker") || name.StartsWith("HyraxTuft") ? 0f : outline;
             var key = (original, width);
             if (Converted.TryGetValue(key, out var cached))

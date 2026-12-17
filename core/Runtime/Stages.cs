@@ -34,6 +34,16 @@ namespace HyraxDefender.Core
         /// <summary>Encounter interval multiplier at the end of the track (the pace ramps up).</summary>
         public float EndIntervalScale = 0.65f;
 
+        // Difficulty and AI
+        /// <summary>Easy, Medium or Hard: the stages are the three difficulty levels, unlocked in order.</summary>
+        public string Difficulty = "Easy";
+        /// <summary>Chance an eagle threat comes as a flock of smaller eagles (flocking AI).</summary>
+        public float FlockChance = 0.2f;
+        /// <summary>Chance a predator dodges a flash-pellet that whizzes past it (evade AI).</summary>
+        public float EvadeChance = 0.35f;
+        /// <summary>Procedurally placed boulders near the track that ground predators path around.</summary>
+        public float BoulderDensity = 0.35f;
+
         // Look
         public Rgb GroundColor = new Rgb(0.62f, 0.5f, 0.36f);
         public Rgb PropColor = new Rgb(0.5f, 0.42f, 0.36f);
@@ -72,6 +82,10 @@ namespace HyraxDefender.Core
         {
             Id = "canyon",
             DisplayName = "Canyon",
+            Difficulty = "Easy",
+            FlockChance = 0.25f,
+            EvadeChance = 0.3f,
+            BoulderDensity = 0.3f,
             Description = "Tall red walls and plenty of eagles diving from above.",
             RngSeed = 1101,
             DurationSec = 100f,
@@ -96,6 +110,10 @@ namespace HyraxDefender.Core
         {
             Id = "scrubland",
             DisplayName = "Scrubland",
+            Difficulty = "Medium",
+            FlockChance = 0.35f,
+            EvadeChance = 0.5f,
+            BoulderDensity = 0.45f,
             Description = "Dry brush hides snakes and stalking leopards.",
             RngSeed = 2202,
             DurationSec = 105f,
@@ -122,6 +140,10 @@ namespace HyraxDefender.Core
         {
             Id = "rocky_outcrop",
             DisplayName = "Rocky Outcrop",
+            Difficulty = "Hard",
+            FlockChance = 0.5f,
+            EvadeChance = 0.7f,
+            BoulderDensity = 0.6f,
             Description = "Fast and dense: every predator type, falling rocks, and frequent rushes.",
             RngSeed = 3303,
             DurationSec = 110f,

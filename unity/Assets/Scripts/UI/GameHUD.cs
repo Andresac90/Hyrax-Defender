@@ -11,7 +11,7 @@ namespace HyraxDefender
     /// <summary>In-game HUD plus the pause and results panels. Text comes from the shared HudText.</summary>
     public class GameHUD : MonoBehaviour
     {
-        public const string MainMenuScene = "MainMenu";
+        const string MainMenuScene = Session.MainMenuScene;
 
         /// <summary>Frame the game was unpaused on, so that click doesn't also fire a shot.</summary>
         public static int LastUnpauseFrame { get; private set; } = -1;
@@ -45,7 +45,11 @@ namespace HyraxDefender
         bool _paused;
         RectTransform _switchButton;
         Text _toast;
-        float _crosshairKick, _scorePulse, _comboPulse, _hitMarker;
+        float _scorePulse, _comboPulse;
+        readonly float[] _kick = new float[2], _hitMarker = new float[2];
+        Crosshair _crosshair2;
+        Text _ammo2, _whistles;
+        readonly List<Text> _aiLabels = new List<Text>();
         int _shownScore;
         readonly List<(Text text, Vector3 world, float age, float life)> _popups = new List<(Text, Vector3, float, float)>();
         Camera _camera;
@@ -76,12 +80,24 @@ namespace HyraxDefender
             _switchButton = (RectTransform)button.transform;
             _toast = UiKit.Label(transform, "Toast", 26, TextAnchor.LowerLeft, new Color(1f, 0.85f, 0.5f));
             UiKit.Pin(_toast.rectTransform, Vector2.zero, new Vector2(24f, 112f));
+
+            // Player 2 (co-op): an orange crosshair and their own pellet count above player 1's.
+            _crosshair2 = Instantiate(crosshair, crosshair.transform.parent);
+            _crosshair2.name = "Crosshair P2";
+            _crosshair2.Ready = new Color(1f, 0.6f, 0.15f);
+            _crosshair2.Empty = false;
+            _ammo2 = Instantiate(ammoLabel, ammoLabel.transform.parent);
+            _ammo2.rectTransform.anchoredPosition += new Vector2(0f, 44f);
+            _whistles = Instantiate(ammoLabel, ammoLabel.transform.parent);
+            _whistles.rectTransform.anchoredPosition += new Vector2(0f, 88f);
+            _whistles.color = new Color(0.75f, 0.9f, 1f);
         }
 
         public void Bind(Level level)
         {
             _level = level;
             _score = level.Run.Score;
+            _camera = Camera.main;
             _score.ScoreChanged += OnScoreChanged;
             _score.ComboChanged += OnComboChanged;
             _score.LivesChanged += OnLivesChanged;
@@ -90,7 +106,11 @@ namespace HyraxDefender
             _score.Damaged += OnDamaged;
             _score.RushStarted += OnRushStarted;
             _score.RunEnded += OnRunEnded;
+            _score.PlayerAmmoChanged += OnPlayerAmmoChanged;
             level.Run.Announced += ShowBanner;
+            bool coop = level.Run.Players == 2;
+            _crosshair2.gameObject.SetActive(coop);
+            _ammo2.gameObject.SetActive(coop);
         }
 
         void OnEnable() => LinkDriver.Message += ShowMessage;
@@ -110,6 +130,7 @@ namespace HyraxDefender
             _score.Damaged -= OnDamaged;
             _score.RushStarted -= OnRushStarted;
             _score.RunEnded -= OnRunEnded;
+            _score.PlayerAmmoChanged -= OnPlayerAmmoChanged;
             if (_level != null && _level.Run != null)
                 _level.Run.Announced -= ShowBanner;
         }
@@ -121,13 +142,16 @@ namespace HyraxDefender
             if (GameInput.PausePressed && _score != null && _score.RunActive)
                 SetPaused(!_paused);
 
+            if (_level != null && _crosshair2.gameObject.activeSelf)
+                _crosshair2.rectTransform.position = _level.Player2Screen;
+
             // Springy HUD: crosshair recoil, score count-up, combo pulse.
-            _crosshairKick = Mathf.MoveTowards(_crosshairKick, 0f, dt * 6f);
-            _hitMarker = Mathf.MoveTowards(_hitMarker, 0f, dt * 5f);
-            crosshair.rectTransform.localScale = Vector3.one * (1f + _crosshairKick * 0.6f);
-            crosshair.rectTransform.localRotation = Quaternion.Euler(0f, 0f, _hitMarker * 45f);
-            if (!crosshair.Empty)
-                crosshair.color = Color.Lerp(Color.white, new Color(1f, 0.8f, 0.2f), _hitMarker);
+            Animate(crosshair, 0, dt);
+            Animate(_crosshair2, 1, dt);
+            if (_score != null)
+                _whistles.text = HudText.Whistles(_score.Whistles) +
+                                 (_score.Bottomless(_level.Run.Elapsed) ? "   BOTTOMLESS!" : "");
+            UpdateAiLabels();
 
             if (_score != null && _shownScore != _score.Score)
             {
@@ -149,18 +173,59 @@ namespace HyraxDefender
 
         public void SetTrackProgress(float ratio) => trackProgressFill.anchorMax = new Vector2(ratio, 1f);
 
-        public void ShotFired(bool hit)
+        void Animate(Crosshair reticle, int player, float dt)
         {
-            _crosshairKick = 1f;
-            if (hit)
-                _hitMarker = 1f;
+            _kick[player] = Mathf.MoveTowards(_kick[player], 0f, dt * 6f);
+            _hitMarker[player] = Mathf.MoveTowards(_hitMarker[player], 0f, dt * 5f);
+            reticle.rectTransform.localScale = Vector3.one * (1f + _kick[player] * 0.6f);
+            reticle.rectTransform.localRotation = Quaternion.Euler(0f, 0f, _hitMarker[player] * 45f);
+            if (!reticle.Empty)
+                reticle.color = Color.Lerp(reticle.Ready, new Color(1f, 0.8f, 0.2f), _hitMarker[player]);
         }
 
-        public void DryFire()
+        public void ShotFired(bool hit, int player = 0)
         {
-            _crosshairKick = 0.4f;
-            if (_score.Ammo == 0)
+            _kick[player] = 1f;
+            if (hit)
+                _hitMarker[player] = 1f;
+        }
+
+        public void DryFire(int player = 0)
+        {
+            _kick[player] = 0.4f;
+            if (_score.AmmoOf(player) == 0)
                 Toast(HudText.ReloadPrompt, 0.8f);
+        }
+
+        void OnPlayerAmmoChanged(int player, int ammo, int maxAmmo)
+        {
+            if (player != 1)
+                return;
+            _ammo2.text = "P2 " + HudText.Ammo(ammo, maxAmmo);
+            _crosshair2.Empty = ammo == 0;
+        }
+
+        /// <summary>AI debug view: each NPC's current state machine / behaviour tree state above it.</summary>
+        void UpdateAiLabels()
+        {
+            int used = 0;
+            if (_level != null && _level.AiDebug && _camera != null)
+                foreach (var actor in _level.Run.Actors)
+                {
+                    string text = actor is Core.Predator p ? $"BT: {p.Brain}" : actor is Core.Hyrax h && h.IsVulnerable ? $"FSM: {h.StateName}" : null;
+                    if (text == null)
+                        continue;
+                    Vector3 screen = _camera.WorldToScreenPoint((actor.Position + Vec3.Up * 1.8f).ToUnity());
+                    if (screen.z <= 0f)
+                        continue;
+                    if (used == _aiLabels.Count)
+                        _aiLabels.Add(UiKit.Label(transform, "AiLabel", 20, TextAnchor.MiddleCenter, new Color(0.6f, 1f, 1f)));
+                    _aiLabels[used].text = text;
+                    _aiLabels[used].rectTransform.position = screen;
+                    _aiLabels[used++].gameObject.SetActive(true);
+                }
+            for (int i = used; i < _aiLabels.Count; i++)
+                _aiLabels[i].gameObject.SetActive(false);
         }
 
         public void Toast(string message, float seconds = 2.5f)
@@ -271,7 +336,7 @@ namespace HyraxDefender
 
         void OnAmmoChanged(int ammo, int maxAmmo)
         {
-            ammoLabel.text = HudText.Ammo(ammo, maxAmmo);
+            ammoLabel.text = (_level != null && _level.Run.Players == 2 ? "P1 " : "") + HudText.Ammo(ammo, maxAmmo);
             crosshair.Empty = ammo == 0;
             UpdateReloadPrompt();
         }
@@ -343,10 +408,9 @@ namespace HyraxDefender
             SetGameplayCursor(false);
             warningLabel.gameObject.SetActive(false);
             reloadLabel.gameObject.SetActive(false);
-            resultsTitle.text = HudText.ResultsTitle(results);
-            resultsStats.text = HudText.ResultsBody(results);
-            resultsPanel.SetActive(true);
-            Select(retryButton);
+            _crosshair2.gameObject.SetActive(false);
+            // The Game Over scene shows the results; Level loads it after this banner.
+            ShowBanner(HudText.ResultsTitle(results), !results.Cleared);
         }
 
         static void SetAlpha(Graphic graphic, float alpha)

@@ -22,18 +22,24 @@ namespace HyraxDefender.Core
 
         /// <summary>The how-to-play card, the same in both engines.</summary>
         public const string HowToPlay =
-            "The rock hyraxes pop out of their burrows to forage. Keep them safe!\n\n" +
-            "SHOOT (left click) the predators that stalk them: eagles diving from the sky,\n" +
-            "snakes in the grass, big cats, elephants and hippos. Shoot falling rocks before they land.\n\n" +
+            "GOAL: rock hyraxes pop out of their rock crevices to forage. Keep the colony safe!\n" +
+            "WIN: reach the end of the trail with at least one life.   LOSE: run out of lives.\n\n" +
+            "SHOOT the predators that hunt them: eagles (sometimes a whole flock), snakes, big cats,\n" +
+            "elephants and hippos. Shoot falling rocks before they land. Predators dodge near misses!\n" +
             "NEVER shoot a hyrax: it spooks them, costs points and breaks your combo.\n" +
-            "Three hyraxes caught = one life lost. A predator that RUSHES the screen costs a life: stop it fast!\n\n" +
-            "RELOAD with right click, Space or R (8 pellets).\n" +
-            "Chain tags for a combo multiplier (up to x8). Tag fast (QUICK), dead centre (BULLSEYE),\n" +
-            "at the last moment (CLOSE CALL) or two at once (DOUBLE) for bonus points.\n" +
-            "Shoot the GOLDEN ACACIA POD for an extra life and a free reload.\n\n" +
-            "TAB switches between the Godot and Unity versions of the game, live.";
+            "3 hyraxes caught = 1 life lost. A predator that RUSHES the screen costs a life: stop it fast!\n\n" +
+            "PLAYER 1: mouse to aim, left click to shoot, right click / Space / R to reload.\n" +
+            "PLAYER 2: arrow keys or gamepad stick to aim, Enter / A / RT to shoot, Right Shift / X to reload.\n" +
+            "Each player has 8 pellets. Score and lives are shared.   E / Y: blow the whistle.   Esc: pause.\n\n" +
+            "REWARDS (shoot them): golden pod = extra life, marula = 750 points,\n" +
+            "water gourd = bottomless pellets, whistle = stored power-up that sends every hyrax to safety.\n" +
+            "Chain tags for a combo (up to x8). QUICK, BULLSEYE, CLOSE CALL and DOUBLE tags earn bonuses.\n\n" +
+            "Beat Easy to unlock Medium; beat Medium to unlock Hard.   TAB swaps to the Godot version live.\n\n" +
+            Team + "\n" + Credits;
 
-        public const string Credits = "Studio Awawas  ·  COMP394  ·  Hyrax calls: Lee Koren (Ein Gedi, CC BY), mamushkin (Freesound, CC0), \"awawa\" meme clip (student project, not for sale)";
+        public const string Team = "Studio Awawas: Mario Andres Acevedo Pico, Hassan Sharif Abbud Gonzalez, Xiaowei Xue, Minhwi Oh, Eisuke Kijima.";
+
+        public const string Credits = "Hyrax calls: Lee Koren (CC BY), mamushkin (CC0), \"awawa\" meme clip.";
 
         public static string Score(int score) => score.ToString();
         public static string Combo(int combo, int multiplier) => $"x{multiplier}   combo {combo}";
@@ -45,13 +51,18 @@ namespace HyraxDefender.Core
         public static string ReloadLine(bool reloading, int ammo) =>
             reloading ? Reloading : ammo == 0 ? ReloadPrompt : null;
 
-        public static string ResultsTitle(RunResults results) => results.Cleared ? "STAGE CLEAR!" : "COLONY OVERRUN";
+        public static string ResultsTitle(RunResults results) => results.Cleared ? "STAGE CLEAR!" : "GAME OVER";
+
+        public static string Whistles(int count) => count > 0 ? $"WHISTLE x{count}  [E]" : "";
+
+        public static string Difficulty(StageDef stage, bool unlocked) =>
+            unlocked ? $"{stage.Difficulty}  -  {stage.DisplayName}" : $"{stage.Difficulty}  (locked)";
 
         public static string ResultsBody(RunResults r)
         {
             var lines = new List<string>
             {
-                r.StageName,
+                $"{r.StageName}  ({r.Difficulty})",
                 $"RANK  {r.Grade}",
                 "",
                 $"Score:  {r.Score}",
@@ -64,7 +75,13 @@ namespace HyraxDefender.Core
                     : r.Rank > 0 ? $"#{r.Rank + 1} on the board   (best {r.Best})"
                     : $"Best:  {r.Best}",
             };
+            if (r.Players == 2)
+                lines.Insert(3, $"P1: {r.PlayerPoints[0]} pts, {Percent(r.PlayerAccuracy[0])} hits    P2: {r.PlayerPoints[1]} pts, {Percent(r.PlayerAccuracy[1])} hits");
+            if (r.Unlocked != null)
+                lines.Add($"{r.Unlocked.ToUpperInvariant()} UNLOCKED!");
             return string.Join("\n", lines);
         }
+
+        static string Percent(float ratio) => $"{(int)MathF.Round(ratio * 100f, MidpointRounding.AwayFromZero)}%";
     }
 }

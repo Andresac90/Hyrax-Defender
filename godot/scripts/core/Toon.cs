@@ -150,7 +150,7 @@ namespace HyraxDefender
                 return null;
             }
             bool fur = name == "HyraxFur";
-            bool vertexColor = fur || name == "HyraxBurrow" || standard.VertexColorUseAsAlbedo;
+            bool vertexColor = fur || name == "HyraxBurrow" || name == "HyraxRefuge" || standard.VertexColorUseAsAlbedo;
             float width = name == "HyraxWhisker" || name == "HyraxTuft" ? 0f : outline;
             var key = (original, fur, width);
             if (Converted.TryGetValue(key, out var cached))

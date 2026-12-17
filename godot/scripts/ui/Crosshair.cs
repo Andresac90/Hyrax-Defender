@@ -8,7 +8,8 @@ namespace HyraxDefender
         const float Radius = 18f;
         const float Gap = 6f;
         const float TickLength = 12f;
-        static readonly Color ColorReady = new Color(1f, 1f, 1f);
+        /// <summary>Colour when loaded: white for player 1, orange for player 2.</summary>
+        public Color Ready = new Color(1f, 1f, 1f);
         static readonly Color ColorEmpty = new Color(1f, 0.3f, 0.2f);
         static readonly Color ColorHit = new Color(1f, 0.8f, 0.2f);
 
@@ -31,7 +32,7 @@ namespace HyraxDefender
 
         public override void _Draw()
         {
-            Color color = _empty ? ColorEmpty : ColorReady.Lerp(ColorHit, _hit);
+            Color color = _empty ? ColorEmpty : Ready.Lerp(ColorHit, _hit);
             DrawArc(Vector2.Zero, Radius, 0f, Mathf.Tau, 32, color, 2f, true);
             foreach (var direction in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right })
                 DrawLine(direction * Gap, direction * (Gap + TickLength), color, 2f, true);

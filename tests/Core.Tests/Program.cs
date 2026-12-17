@@ -35,6 +35,8 @@ namespace HyraxDefender.Core.Tests
             }
 
             ArcadeFeatures();
+            AiToolkit();
+            CoopAndPickups();
             EngineLinkHandshake();
 
             Console.WriteLine(_failures == 0 ? "\nAll core checks passed." : $"\n{_failures} check(s) FAILED.");
@@ -57,7 +59,7 @@ namespace HyraxDefender.Core.Tests
                     podRewards++;
             };
             run.Announced += (text, danger) => banners.Add(text.StartsWith("COMBO") ? "COMBO" : text);
-            run.ActorSpawned += a => { if (a.Species == Species.GoldenPod) pods++; };
+            run.ActorSpawned += a => { if (a.Kind == ActorKind.Bonus) pods++; };
             run.Start();
             while (run.Score.RunActive)
                 Replay.StepWithBot(run);
@@ -112,6 +114,96 @@ namespace HyraxDefender.Core.Tests
             unity.Shutdown();
             System.Threading.Thread.Sleep(300);
             godot.Shutdown();
+        }
+
+        static void AiToolkit()
+        {
+            // A*: a rock right between start and goal must be walked around, not through.
+            var rock = new List<Obstacle> { new Obstacle(new Vec3(0f, 0f, 5f), 1.5f) };
+            var path = NavGrid.FindPath(Vec3.Zero, new Vec3(0f, 0f, 10f), rock, 0.4f);
+            bool clear = true;
+            for (int i = 1; i < path.Count; i++)
+                clear &= NavGrid.SegmentClear(path[i - 1], path[i], rock, 0.4f);
+            Check("A*: path goes around the rock", path.Count > 2 && clear);
+
+            var follower = new PathFollower();
+            follower.SetPath(path);
+            Vec3 at = Vec3.Zero;
+            for (int i = 0; i < 600 && Vec3.Distance(at, path[path.Count - 1]) > 0.01f; i++)
+                at = follower.Follow(at, 4f, 1f / 60f, 0f);
+            Check("path following reaches the goal", Vec3.Distance(at, new Vec3(0f, 0f, 10f)) < 0.01f);
+
+            var eye = new VisionSensor(20f, 60f);
+            Check("vision: sees ahead, not behind or too far",
+                eye.CanSee(Vec3.Zero, Vec3.Forward, new Vec3(2f, 0f, 10f)) &&
+                !eye.CanSee(Vec3.Zero, Vec3.Forward, new Vec3(0f, 0f, -10f)) &&
+                !eye.CanSee(Vec3.Zero, Vec3.Forward, new Vec3(0f, 0f, 30f)));
+
+            var shot = new ShotTrace(Vec3.Zero, Vec3.Forward, 0, null);
+            Check("near-miss sensor", NearMissSensor.Felt(shot, new Vec3(1f, 0f, 10f), 1.5f) &&
+                !NearMissSensor.Felt(shot, new Vec3(4f, 0f, 10f), 1.5f));
+
+            var log = new List<string>();
+            var fsm = new StateMachine<List<string>>(log);
+            var idle = new State<List<string>>("Idle", enter: l => l.Add("in idle"), exit: l => l.Add("out idle"));
+            var run = new State<List<string>>("Run", enter: l => l.Add("in run"));
+            fsm.ChangeTo(idle);
+            fsm.ChangeTo(run);
+            Check("FSM runs exit then enter", string.Join(",", log) == "in idle,out idle,in run" && fsm.CurrentName == "Run");
+
+            var tree = new BtSelector<int>("Root",
+                new BtSequence<int>("Big", new BtCondition<int>("big?", n => n > 5), new BtAction<int>("A", (n, dt) => BtStatus.Success)),
+                new BtAction<int>("B", (n, dt) => BtStatus.Running));
+            Check("behaviour tree picks the first branch that works",
+                tree.Tick(9, 0f) == BtStatus.Success && tree.Tick(1, 0f) == BtStatus.Running);
+
+            // The full game: AI shows up in the bot's runs.
+            var game = new Core.Run(Stages.RockyOutcrop);
+            int flockBirds = 0, dodges = 0, alarmed = 0, pathed = 0;
+            game.ActorSpawned += a => { if (a is Predator p && p.Flock != null) flockBirds++; };
+            game.FeedbackRaised += f => { if (f.Kind == FeedbackKind.Dodged) dodges++; };
+            game.Start();
+            while (game.Score.RunActive && game.StepCount < 60 * 60)
+            {
+                Replay.StepWithBot(game);
+                foreach (var actor in game.Actors)
+                {
+                    if (actor is Hyrax h && h.Alert) alarmed++;
+                    if (actor is Predator p && p.Path.Path.Count > 2) pathed++;
+                }
+            }
+            Console.WriteLine($"AI flockBirds={flockBirds} dodges={dodges} alarmedSteps={alarmed} detourSteps={pathed}");
+            Check("AI: flocks, dodges, alarms and detours all happen", flockBirds >= 3 && dodges > 0 && alarmed > 0 && pathed > 0);
+        }
+
+        static void CoopAndPickups()
+        {
+            var run = new Core.Run(Stages.Canyon, players: 2);
+            run.Start();
+            run.Fire(Vec3.Zero, Vec3.Up, 1);
+            Check("co-op: each player has their own pellets",
+                run.Score.AmmoOf(0) == ScoreKeeper.MaxAmmo && run.Score.AmmoOf(1) == ScoreKeeper.MaxAmmo - 1);
+            run.Reload(1);
+            var copy = RunRecord.Parse(run.Record.Serialize());
+            Check("co-op: record keeps players and who fired",
+                copy.Players == 2 && copy.Inputs[0].Player == 1 && copy.Inputs[1].Kind == RunRecord.InputKind.Reload && copy.Inputs[1].Player == 1);
+            Check("whistle needs one in the inventory", !run.UseWhistle());
+
+            var kinds = new HashSet<Species>();
+            foreach (var stage in Stages.All)
+            {
+                var game = new Core.Run(stage);
+                game.ActorSpawned += a => { if (a.Kind == ActorKind.Bonus) kinds.Add(a.Species); };
+                game.Start();
+                while (game.Score.RunActive)
+                    Replay.StepWithBot(game);
+            }
+            Check($"pickups: all 4 kinds appear ({string.Join(",", kinds)})", kinds.Count == 4);
+
+            int before = GameSettings.Unlocked;
+            GameSettings.Unlocked = 0;
+            Check("progression: only Easy at first", Progression.IsUnlocked(Stages.Canyon) && !Progression.IsUnlocked(Stages.Scrubland));
+            GameSettings.Unlocked = before; // RecordClear saves to disk, so it isn't exercised here
         }
 
         static void Check(string name, bool ok)
