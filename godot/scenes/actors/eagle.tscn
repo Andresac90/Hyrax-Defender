@@ -1,30 +1,36 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://f27b41iva22o"]
 
-[ext_resource type="Script" path="res://scripts/actors/PredatorView.cs" id="1_predator"]
+[ext_resource type="Script" uid="uid://ox0ix7lttk0f" path="res://scripts/actors/PredatorView.cs" id="1_predator"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fmya6"]
+albedo_color = Color(0.32156864, 0.21176471, 0.12156863, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_7eweb"]
+material = SubResource("StandardMaterial3D_fmya6")
+radius = 0.2
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_feathers"]
 albedo_color = Color(0.32, 0.21, 0.12, 1)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_head"]
-albedo_color = Color(0.95, 0.93, 0.88, 1)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_marker"]
-shading_mode = 0
-albedo_color = Color(1, 0.15, 0.1, 1)
-
-[sub_resource type="SphereMesh" id="SphereMesh_body"]
-material = SubResource("StandardMaterial3D_feathers")
-radius = 0.35
-height = 0.7
 
 [sub_resource type="BoxMesh" id="BoxMesh_wings"]
 material = SubResource("StandardMaterial3D_feathers")
 size = Vector3(2.4, 0.06, 0.55)
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_head"]
+albedo_color = Color(0.95, 0.93, 0.88, 1)
+
 [sub_resource type="SphereMesh" id="SphereMesh_head"]
 material = SubResource("StandardMaterial3D_head")
 radius = 0.16
 height = 0.32
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_eus6d"]
+radius = 0.16
+height = 0.5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_marker"]
+shading_mode = 0
+albedo_color = Color(1, 0.15, 0.1, 1)
 
 [sub_resource type="SphereMesh" id="SphereMesh_marker"]
 material = SubResource("StandardMaterial3D_marker")
@@ -34,26 +40,31 @@ height = 0.3
 [sub_resource type="SphereShape3D" id="SphereShape3D_hit"]
 radius = 1.0
 
-[node name="Eagle" type="Area3D"]
+[node name="Eagle" type="Area3D" unique_id=1046876368]
 collision_layer = 2
 collision_mask = 0
 monitoring = false
 script = ExtResource("1_predator")
 
-[node name="Body" type="MeshInstance3D" parent="."]
-mesh = SubResource("SphereMesh_body")
+[node name="Body" type="MeshInstance3D" parent="." unique_id=955673081]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0.44217294)
+mesh = SubResource("CapsuleMesh_7eweb")
 
-[node name="Wings" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.1, 0)
+[node name="Wings" type="MeshInstance3D" parent="." unique_id=828459494]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 mesh = SubResource("BoxMesh_wings")
 
-[node name="Head" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.2, -0.38)
+[node name="Head" type="MeshInstance3D" parent="." unique_id=1452645413]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06221403, -0.5076688)
 mesh = SubResource("SphereMesh_head")
 
-[node name="ThreatMarker" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.8, 0)
+[node name="Tail" type="MeshInstance3D" parent="." unique_id=1319082156]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0, 0.0106360465, 1.2836475)
+mesh = SubResource("CapsuleMesh_eus6d")
+
+[node name="ThreatMarker" type="MeshInstance3D" parent="." unique_id=45587497]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
 mesh = SubResource("SphereMesh_marker")
 
-[node name="HitShape" type="CollisionShape3D" parent="."]
+[node name="HitShape" type="CollisionShape3D" parent="." unique_id=212927976]
 shape = SubResource("SphereShape3D_hit")
