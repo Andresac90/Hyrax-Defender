@@ -50,6 +50,11 @@ namespace HyraxDefender
             _resumeButton.Pressed += () => SetPaused(false);
             GetNode<Button>("PausePanel/Margin/VBox/RestartButton").Pressed += Restart;
             GetNode<Button>("PausePanel/Margin/VBox/MenuButton").Pressed += GoToMenu;
+            // Same music / sound switches as the Unity pause menu, just above Main Menu.
+            var pauseBox = GetNode<VBoxContainer>("PausePanel/Margin/VBox");
+            int menuIndex = pauseBox.GetNode("MenuButton").GetIndex();
+            pauseBox.MoveChild(MainMenu.AddToggle(pauseBox, "Music", GameSettings.MusicOn, on => GameSettings.MusicOn = on), menuIndex);
+            pauseBox.MoveChild(MainMenu.AddToggle(pauseBox, "Sound effects", GameSettings.SfxOn, on => GameSettings.SfxOn = on), menuIndex + 1);
             _retryButton.Pressed += Restart;
             GetNode<Button>("ResultsPanel/Margin/VBox/MenuButton").Pressed += GoToMenu;
 

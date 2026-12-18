@@ -154,12 +154,14 @@ namespace HyraxDefender
             return center;
         }
 
-        static void AddToggle(VBoxContainer box, string caption, bool value, System.Action<bool> set)
+        /// <summary>A saved on/off option (also used by the pause menu).</summary>
+        public static CheckButton AddToggle(VBoxContainer box, string caption, bool value, System.Action<bool> set)
         {
             var toggle = new CheckButton { Text = caption, ButtonPressed = value };
             toggle.AddThemeFontSizeOverride("font_size", 26);
             toggle.Toggled += on => { set(on); GameSettings.Save(); };
             box.AddChild(toggle);
+            return toggle;
         }
 
         static void AddSlider(VBoxContainer box, string caption, float value, System.Action<float> changed)
